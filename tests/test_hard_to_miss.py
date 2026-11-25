@@ -4,6 +4,7 @@ import time
 import winsound
 
 import pytest
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QMainWindow, QMessageBox, QWidget
 
@@ -76,6 +77,44 @@ def test_the_window_behind_still_shows_through_the_dark(window):
     assert min(_lightness_across_the_faded_window(window)) > 0
 
 
+@pytest.fixture
+def another_window(qapp):
+    shown = QMainWindow()
+    shown.setCentralWidget(_Checkerboard())
+    shown.setGeometry(480, 160, 240, 180)
+    shown.show()
+    _until(qapp, shown.isVisible)
+    qapp.processEvents()
+    yield shown
+    shown.close()
+    shown.deleteLater()
+
+
+def test_every_window_of_the_app_goes_dark_not_only_the_one_asking(window, another_window):
+    with hard_to_miss(window):
+        covered = sorted(faded.geometry().getRect() for faded in faded_backgrounds(window))
+
+    assert covered == sorted([window.geometry().getRect(), another_window.geometry().getRect()])
+
+
+def test_a_window_of_another_program_goes_dark_where_the_app_says_it_is(window):
+    elsewhere = QRect(500, 140, 200, 100)
+
+    with hard_to_miss(window, also=[elsewhere]):
+        covered = sorted(faded.geometry().getRect() for faded in faded_backgrounds(window))
+
+    assert covered == sorted([window.geometry().getRect(), elsewhere.getRect()])
+
+
+def test_the_other_windows_still_go_dark_while_the_one_asking_is_minimized(window, another_window):
+    window.showMinimized()
+
+    with hard_to_miss(window):
+        covered = [faded.geometry().getRect() for faded in faded_backgrounds(window)]
+
+    assert covered == [another_window.geometry().getRect()]
+
+
 def test_the_window_fades_rather_than_going_dark_at_once(qapp, window):
 
     with hard_to_miss(window):
@@ -140,3 +179,51 @@ def test_sure_asks_over_the_faded_window_and_sounds_the_alert(window, monkeypatc
 
     assert [faded.geometry() for faded in faded_while_asked] == [window.geometry()]
     assert alert_sounds == [winsound.MB_ICONEXCLAMATION]
+
+
+def test_the_dark_stays_over_windows_kept_on_top(window):
+    with hard_to_miss(window):
+        [faded] = faded_backgrounds(window)
+
+        assert faded.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
+
+
+def _the_question_as_shown(qapp, window, monkeypatch) -> QMessageBox:
+    shown = []
+
+    def showing(box):
+        box.show()
+        _until(qapp, box.isVisible)
+        qapp.processEvents()
+        shown.append((box.frameGeometry().center(), box.windowFlags()))
+        box.close()
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "exec", showing)
+    sure(window, "Close It", "Are you sure?")
+    return shown[0]
+
+
+def test_the_question_comes_up_in_the_middle_of_the_screen(qapp, window, monkeypatch):
+    middle, _flags = _the_question_as_shown(qapp, window, monkeypatch)
+
+    screen_middle = window.screen().availableGeometry().center()
+    assert (abs(middle.x() - screen_middle.x()), abs(middle.y() - screen_middle.y())) <= (1, 1)
+
+
+def test_the_question_stays_over_the_dark(qapp, window, monkeypatch):
+    _middle, flags = _the_question_as_shown(qapp, window, monkeypatch)
+
+    assert flags & Qt.WindowType.WindowStaysOnTopHint
+
+
+def test_sure_also_darkens_the_windows_of_other_programs_it_is_told_of(window, monkeypatch):
+    elsewhere = QRect(500, 140, 200, 100)
+    covered = []
+    questions_answered(monkeypatch, QMessageBox.StandardButton.No,
+                       lambda _asked: covered.extend(
+                           faded.geometry().getRect() for faded in faded_backgrounds(window)))
+
+    sure(window, "Close It", "Are you sure?", also=[elsewhere])
+
+    assert sorted(covered) == sorted([window.geometry().getRect(), elsewhere.getRect()])
