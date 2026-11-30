@@ -5,8 +5,14 @@ import time
 from collections.abc import Callable
 
 from app_support.pcloud.api import PCloud, PCloudRefused
-from app_support.pcloud.library import LOGIN_FILE
-from app_support.pcloud.sign_in import Say, SignedIn, SignInSteps, save_login, sign_in
+from app_support.pcloud.sign_in import (
+    Say,
+    SignedIn,
+    SignInSteps,
+    save_login,
+    sign_in,
+    the_computers_login,
+)
 from PySide6.QtWidgets import QDialog, QLabel, QLineEdit, QPushButton, QVBoxLayout
 
 from shared_ui import colors, running_copy, spacing
@@ -84,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
         window = SignInWindow(
             steps, signing_in=lambda email, password, code: sign_in(pcloud, steps, email, password, code),
             sending_a_code=_sending_a_code(pcloud, steps),
-            signed_in=lambda auth: save_login(LOGIN_FILE, api_host=PCLOUDS_API, auth=auth))
+            signed_in=lambda auth: save_login(the_computers_login(), api_host=PCLOUDS_API, auth=auth))
         listening = running_copy.listen(_ITS_RUNNING_COPY, lambda _said, reply: (window.raise_(), reply(b"shown")))
         try:
             return 0 if window.exec() == QDialog.DialogCode.Accepted else 1
