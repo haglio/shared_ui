@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 from app_support import copyable_alert
 from app_support.copyable_alert import COPY_TIP
 from app_support.testing import app_id_already_claimed, app_id_claimed
+from app_support.work_on_this import WorkOnThis
 from PySide6.QtCore import QMargins, QPoint, QRect, Qt, QThread, QTimer, QUrl
 from PySide6.QtGui import QColor, QFontMetrics, QIcon, QPalette, QPixmap, QTextDocument
 from PySide6.QtTest import QTest
@@ -41,6 +43,8 @@ from shared_ui.fonts import SIZE_BODY, make_font
 from shared_ui.icons import icon_pixmap
 from shared_ui.spacing import GAP_DIALOG, GAP_MEDIUM, MARGIN_DIALOG
 from shared_ui.testing import ground
+
+EXAMPLE_APPS_CHECKOUT = WorkOnThis("Example App", Path("C:/made up/example"))
 
 
 def test_the_dialog_carries_the_title_and_the_message():
@@ -422,18 +426,19 @@ def test_the_dialog_is_spaced_by_the_familys_dialog_tokens():
 
 
 def test_work_on_this_opens_its_link_and_closes_the_dialog():
-    dlg = AlertDialog("Example App", "The script matches no video.", work_on_this="claude://code/new?q=made-up")
+    dlg = AlertDialog("Example App", "The script matches no video.", work_on_this=EXAMPLE_APPS_CHECKOUT)
     work_on_this, = [button for button in _buttons_left_to_right(dlg) if button.text() == "Work on this"]
 
     with patch("shared_ui.alert.QDesktopServices") as desktop:
         work_on_this.click()
 
-    desktop.openUrl.assert_called_once_with(QUrl("claude://code/new?q=made-up"))
+    desktop.openUrl.assert_called_once_with(
+        QUrl(EXAMPLE_APPS_CHECKOUT.link("Example App", "The script matches no video.")))
     assert dlg.result() == QDialog.DialogCode.Accepted
 
 
 def test_work_on_this_sits_left_of_ok_and_wears_the_body_font_ok_wears():
-    dlg = AlertDialog("Example App", "The script matches no video.", work_on_this="claude://code/new")
+    dlg = AlertDialog("Example App", "The script matches no video.", work_on_this=EXAMPLE_APPS_CHECKOUT)
     _copy, work_on_this, ok = _buttons_left_to_right(dlg)
 
     assert [work_on_this.text(), ok.text()] == ["Work on this", "OK"]
@@ -453,7 +458,7 @@ def test_a_warning_offers_no_copy_error_message():
 
 
 def test_work_on_this_says_in_its_tooltip_what_pressing_it_does():
-    dlg = AlertDialog("Example App", "The script matches no video.", work_on_this="claude://code/new")
+    dlg = AlertDialog("Example App", "The script matches no video.", work_on_this=EXAMPLE_APPS_CHECKOUT)
     _copy, work_on_this, _ok = _buttons_left_to_right(dlg)
 
     assert work_on_this.toolTip() == WORK_ON_THIS_TIP
@@ -515,10 +520,10 @@ def test_the_message_sits_on_the_dialogs_ground_in_an_app_that_dresses_every_wid
 
 def test_an_error_in_the_program_is_the_red_x_window():
     with patch("shared_ui.alert.show_alert") as shown:
-        show_error("Example App", "The scene file could not be read.", work_on_this="claude://code/new")
+        show_error("Example App", "The scene file could not be read.", work_on_this=EXAMPLE_APPS_CHECKOUT)
 
     assert shown.call_args.kwargs["level"] is Level.ERROR
-    assert shown.call_args.kwargs["work_on_this"] == "claude://code/new"
+    assert shown.call_args.kwargs["work_on_this"] == EXAMPLE_APPS_CHECKOUT
 
 
 def test_a_warning_that_is_part_of_the_apps_normal_use_is_the_yellow_triangle_window():
@@ -536,4 +541,4 @@ def test_neither_kind_lets_an_app_choose_its_icon(show):
 
 def test_a_warning_offers_no_work_on_this_either():
     with pytest.raises(TypeError):
-        show_warning("Example App", "Open a video first.", work_on_this="claude://code/new")
+        show_warning("Example App", "Open a video first.", work_on_this=EXAMPLE_APPS_CHECKOUT)
