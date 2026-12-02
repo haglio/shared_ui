@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import threading
 import weakref
 from pathlib import Path
 
@@ -256,3 +257,61 @@ def test_the_windows_shown_are_its_visible_windows_and_dialogs_never_its_tool_wi
     assert window in shown
     assert tool not in shown
     assert hidden not in shown
+
+
+def _made_here(monkeypatch):
+    class _NoApplicationYet:
+        @staticmethod
+        def instance():
+            return None
+
+        def __init__(self, argv):
+            pass
+
+    monkeypatch.setattr(application_module, "QApplication", _NoApplicationYet)
+    monkeypatch.setattr(application_module, "delete_what_python_still_owns", lambda _app: None)
+    monkeypatch.setattr(application_module, "dress_tooltips", lambda _app: None)
+    monkeypatch.setattr(application_module, "collect_cycles_on_the_gui_thread",
+                        lambda _app: _CollectionStandIn([], _app))
+
+
+def _steps_another_thread_computes_per_file_look(looks: int) -> float:
+    stop = threading.Event()
+    steps = [0]
+
+    def compute():
+        while not stop.is_set():
+            steps[0] += 1
+
+    computing = threading.Thread(target=compute, daemon=True)
+    computing.start()
+    try:
+        for _ in range(looks):
+            os.stat(__file__)
+        return steps[0] / looks
+    finally:
+        stop.set()
+        computing.join()
+
+
+STEPS_OF_A_WINDOW_LEFT_WAITING = 20_000
+
+
+def test_a_file_look_on_the_window_thread_waits_on_no_other_thread_of_the_program(monkeypatch):
+    _made_here(monkeypatch)
+
+    with application(["an app"]):
+        steps = _steps_another_thread_computes_per_file_look(100)
+
+    assert steps < STEPS_OF_A_WINDOW_LEFT_WAITING
+
+
+def test_the_program_hands_python_between_threads_as_before_once_the_application_ends(
+        monkeypatch):
+    _made_here(monkeypatch)
+    before = sys.getswitchinterval()
+
+    with application(["an app"]):
+        pass
+
+    assert sys.getswitchinterval() == before
