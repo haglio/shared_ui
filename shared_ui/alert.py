@@ -9,6 +9,8 @@ from enum import Enum
 from pathlib import Path
 
 from app_support import copyable_alert
+from app_support.copyable_alert import WORK_ON_THIS, WORK_ON_THIS_TIP
+from app_support.work_on_this import WorkOnThis
 from PySide6.QtCore import QObject, Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
@@ -41,8 +43,6 @@ MESSAGE_WIDTH_MAX = 480
 
 DISMISSED = QDialog.DialogCode.Accepted.value + 1
 
-WORK_ON_THIS = "Work on this"
-WORK_ON_THIS_TIP = "Opens a new session in Claude Desktop with what to look into typed in, ready to send"
 
 
 
@@ -134,7 +134,7 @@ class _AlertLook:
     button_text: str = "OK"
     links: Sequence[Link] = ()
     dismissible: bool = False
-    work_on_this: str | None = None
+    work_on_this: WorkOnThis | None = None
 
 
 def _claim_a_taskbar_identity_unless_the_app_has(app: str) -> None:
@@ -208,7 +208,7 @@ class AlertDialog(QDialog):
         if chosen.level is Level.ERROR:
             buttons.addWidget(self._offer_to_copy(title, message))
         if chosen.work_on_this is not None:
-            self._work_on_this = chosen.work_on_this
+            self._work_on_this = chosen.work_on_this.link(title, message)
             work_on_this = _button(WORK_ON_THIS, self._open_and_close)
             work_on_this.setToolTip(WORK_ON_THIS_TIP)
             buttons.addWidget(work_on_this)
@@ -263,7 +263,7 @@ def show_alert(title: str, message: str, **look) -> bool:
 
 
 def show_error(title: str, message: str, *, icon: Path | QIcon | None = None, button_text: str = "OK",
-               links: Sequence[Link] = (), dismissible: bool = False, work_on_this: str | None = None) -> bool:
+               links: Sequence[Link] = (), dismissible: bool = False, work_on_this: WorkOnThis | None = None) -> bool:
     return show_alert(title, message, level=Level.ERROR, icon=icon, button_text=button_text, links=links,
                       dismissible=dismissible, work_on_this=work_on_this)
 
