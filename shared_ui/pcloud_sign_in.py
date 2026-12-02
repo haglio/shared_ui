@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from app_support.pcloud.api import PCloud, PCloudRefused
 from app_support.pcloud.sign_in import (
@@ -28,7 +29,7 @@ class SignInWindow(QDialog):
                  sending_a_code: Callable[[bool], Say], signed_in: Callable[[str], None]) -> None:
         super().__init__()
         self.setWindowTitle("Log in to pCloud")
-        self._steps, self._signing_in, self._sending_a_code, self._signed_in = (
+        self.steps, self._signing_in, self._sending_a_code, self._signed_in = (
             steps, signing_in, sending_a_code, signed_in)
         self.email = QLineEdit(placeholderText="pCloud email")
         self.password = QLineEdit(placeholderText="pCloud password", echoMode=QLineEdit.EchoMode.Password)
@@ -55,11 +56,11 @@ class SignInWindow(QDialog):
         self._show_what_the_steps_want()
 
     def _show_what_the_steps_want(self) -> None:
-        challenged = self._steps.challenge_token is not None
-        self.code.setHidden(not self._steps.wants_code)
+        challenged = self.steps.challenge_token is not None
+        self.code.setHidden(not self.steps.wants_code)
         self.by_sms.setHidden(not challenged)
         self.to_other_apps.setHidden(not challenged)
-        self.to_other_apps.setEnabled(self._steps.can_send_code_to_other_apps)
+        self.to_other_apps.setEnabled(self.steps.can_send_code_to_other_apps)
         self.log_in.setEnabled(bool(self.email.text() and self.password.text()))
 
     def _log_in(self) -> None:
@@ -82,15 +83,19 @@ def _sending_a_code(pcloud: PCloud, steps: SignInSteps) -> Callable[[bool], Say]
     return send
 
 
-def main(argv: list[str] | None = None) -> int:
+def window_signing_in_to(pcloud: PCloud, login_file: Path) -> SignInWindow:
+    steps = SignInSteps()
+    return SignInWindow(
+        steps, signing_in=lambda email, password, code: sign_in(pcloud, steps, email, password, code),
+        sending_a_code=_sending_a_code(pcloud, steps),
+        signed_in=lambda auth: save_login(login_file, api_host=PCLOUDS_API, auth=auth))
+
+
+def main(argv: list[str] | None = None) -> int:  # pragma: no cover -- the window's own process, which coverage does not follow
     with application(argv or sys.argv):
         if running_copy.ask(_ITS_RUNNING_COPY, b"show", until=time.monotonic() + _A_RUNNING_COPY_ANSWERS_WITHIN_S):
             return 0
-        pcloud, steps = PCloud(PCLOUDS_API, auth=""), SignInSteps()
-        window = SignInWindow(
-            steps, signing_in=lambda email, password, code: sign_in(pcloud, steps, email, password, code),
-            sending_a_code=_sending_a_code(pcloud, steps),
-            signed_in=lambda auth: save_login(the_computers_login(), api_host=PCLOUDS_API, auth=auth))
+        window = window_signing_in_to(PCloud(PCLOUDS_API, auth=""), the_computers_login())
         listening = running_copy.listen(_ITS_RUNNING_COPY, lambda _said, reply: (window.raise_(), reply(b"shown")))
         try:
             return 0 if window.exec() == QDialog.DialogCode.Accepted else 1
