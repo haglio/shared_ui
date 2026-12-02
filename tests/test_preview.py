@@ -79,6 +79,34 @@ def test_the_sessions_name_comes_before_what_the_branch_describes(worktree, clau
     assert preview_of(worktree).feature == "Example scene pausing"
 
 
+def test_a_preview_handed_over_from_another_worktree_wears_that_sessions_name_as_it_reads_now(
+        worktree, tmp_path, claude_desktop_keeps_no_records):
+    records = claude_desktop_keeps_no_records / "Claude"
+    _claude_session(records, "Example scene pausing, renamed since", tmp_path / "elsewhere", name="handing_over")
+    _git("config", "branch.claude/scene-one.description", "Example scene pausing", cwd=worktree)
+    _git("config", "branch.claude/scene-one.claudesession", "local_handing_over", cwd=worktree)
+
+    assert preview_of(worktree).feature == "Example scene pausing, renamed since"
+
+
+def test_the_session_that_handed_a_preview_over_names_it_over_one_left_in_its_worktree(
+        worktree, tmp_path, claude_desktop_keeps_no_records):
+    records = claude_desktop_keeps_no_records / "Claude"
+    _claude_session(records, "Example scene research", worktree, name="left_here")
+    _claude_session(records, "Example scene pausing", tmp_path / "elsewhere", name="handing_over")
+    _git("config", "branch.claude/scene-one.claudesession", "local_handing_over", cwd=worktree)
+
+    assert preview_of(worktree).feature == "Example scene pausing"
+
+
+def test_a_handing_over_session_claude_no_longer_keeps_leaves_the_name_to_the_rest(
+        worktree, claude_desktop_keeps_no_records):
+    _git("config", "branch.claude/scene-one.description", "Example scene pausing", cwd=worktree)
+    _git("config", "branch.claude/scene-one.claudesession", "local_gone", cwd=worktree)
+
+    assert preview_of(worktree).feature == "Example scene pausing"
+
+
 def test_of_two_sessions_on_its_branch_the_one_at_work_most_recently_names_it(
         worktree, claude_desktop_keeps_no_records):
     records = claude_desktop_keeps_no_records / "Claude"

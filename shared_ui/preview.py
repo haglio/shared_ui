@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from shared_ui.claude_desktop_sessions import session_records
 
 _GIVE_UP_ON_GIT_AFTER_SECONDS = 5
 _LONGEST_FEATURE = 60
+_A_SESSION_ID = re.compile(r"local_[\w-]+")
 _WHERE_EACH_KIND_OF_REBASE_NAMES_ITS_BRANCH = ("--git-path", "rebase-merge/head-name",
                                                "--git-path", "rebase-apply/head-name")
 
@@ -27,8 +29,29 @@ class Preview:
 def preview_of(checkout: Path) -> Preview | None:
     if not (checkout / ".git").is_file():
         return None
-    return Preview(feature=_name_of_the_claude_session_working_in(checkout)
+    return Preview(feature=_name_of_the_claude_session_that_handed_it_over(checkout)
+                   or _name_of_the_claude_session_working_in(checkout)
                    or _name_the_branch_gives(checkout))
+
+
+def _name_of_the_claude_session_that_handed_it_over(checkout: Path) -> str | None:
+    for branch in _branches_the_checkout_stands_on(checkout):
+        session_id = _git(checkout, "config", "--get", f"branch.{branch}.claudesession")
+        if not _A_SESSION_ID.fullmatch(session_id):
+            continue
+        for record in session_records(named=session_id):
+            title = _read_record(record).get("title")
+            if isinstance(title, str) and title.strip():
+                return title.strip()
+    return None
+
+
+def _read_record(record: Path) -> dict:
+    try:
+        session = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return session if isinstance(session, dict) else {}
 
 
 @dataclass(frozen=True)
@@ -50,13 +73,10 @@ def _claude_sessions_working_in(checkout: Path, branches: set[str]) -> list[_Cla
     here = _same_folder_key(checkout)
     found: dict[object, _ClaudeSession] = {}
     for record in session_records():
-        try:
-            session = json.loads(record.read_text(encoding="utf-8"))
-            folder = session.get("worktreePath") or session.get("cwd")
-            title = session.get("title")
-            branch = session.get("branch")
-        except (OSError, ValueError, AttributeError):
-            continue
+        session = _read_record(record)
+        folder = session.get("worktreePath") or session.get("cwd")
+        title = session.get("title")
+        branch = session.get("branch")
         if (not isinstance(folder, str) or not isinstance(title, str) or not title.strip()
                 or _same_folder_key(folder) != here or session.get("isArchived") is True):
             continue
