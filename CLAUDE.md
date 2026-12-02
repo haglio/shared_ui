@@ -75,6 +75,13 @@ Every app opens these windows through `shared_ui.alert`, as one of two kinds:
   reminder, an "already running", a "do this first" -- whose words never change
   and which says plainly what to do. It offers neither button.
 
+An error whose message asks the user to do something only he can do (power the
+headset on, sign in to Topaz, start the right launcher) passes no Work on this: a
+Claude session opened from it has nothing to work on. That is his ruling on
+Evolver's windows (2026-11-18); the change that gave every app's errors the
+button missed it on three windows in Fun Time VR and Origenerator (2026-12-02).
+So an app that passes Work on this reads every window it covers first.
+
 The kind also decides the icon: an error shows the red X and a warning the
 yellow triangle, and neither takes a `level` from an app. The kind is the
 code's to choose by that test: never ask the user which kind a window is, and
