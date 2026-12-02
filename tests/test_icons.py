@@ -291,7 +291,8 @@ _THE_ICONS = (
     "info", "jigsaw", "landscape", "latest", "lock", "log", "loop", "mic", "minus", "monitor",
     "moon", "more", "more_vertical", "pair_in_circle", "park", "pause", "pencil",
     "photo", "play", "plus",
-    "plus_outline", "portrait", "portrait_and_landscape", "portrait_beside_landscape", "power",
+    "plus_outline", "portrait", "portrait_and_landscape", "portrait_beside_landscape",
+    "portrait_cut_from_landscape", "power",
     "question", "redo_arrow", "regenerate_corner", "release", "reset", "restart", "reticle",
     "retract",
     "save", "scene_to_clip", "screen_arrow_down", "settings", "shield", "shuffle", "slideshow",
@@ -579,6 +580,16 @@ def test_portrait_beside_landscape_is_the_same_two_frames_side_by_side():
     assert upright.h / upright.w == pytest.approx(portrait.h / portrait.w)
     assert (lying_down.w, lying_down.h) == (upright.h, upright.w)
     assert upright.x + upright.w < lying_down.x
+
+
+def test_portrait_cut_from_landscape_is_a_portrait_frame_filling_the_landscape_ones_height():
+    landscape, cut = ICONS["portrait_cut_from_landscape"]
+    (portrait,) = ICONS[PORTRAIT]
+
+    assert landscape == ICONS[LANDSCAPE][0]
+    assert (cut.y, cut.h) == (landscape.y, landscape.h)
+    assert cut.w / cut.h == pytest.approx(portrait.w / portrait.h)
+    assert cut.x + cut.w / 2 == pytest.approx(landscape.x + landscape.w / 2)
 
 
 def test_portrait_beside_landscape_fits_the_square_of_a_button():

@@ -610,6 +610,11 @@ _UPRIGHT_FRAME = _centered_frame(_FRAME_SHORT, _FRAME_LONG)
 _LYING_DOWN_FRAME = _centered_frame(_FRAME_LONG, _FRAME_SHORT)
 
 
+def _upright_cut_from_lying_down() -> tuple:
+    width = _FRAME_SHORT * _FRAME_SHORT / _FRAME_LONG
+    return (_LYING_DOWN_FRAME, _centered_frame(width, _FRAME_SHORT))
+
+
 def _upright_beside_lying_down() -> tuple:
     short_and_long_together = CANVAS - 2 * PEN_WIDTH - _FRAMES_GAP
     short = short_and_long_together / (1 + _FRAME_LONG / _FRAME_SHORT)
@@ -896,6 +901,7 @@ ICONS: dict[str, tuple] = {
     PORTRAIT: (_UPRIGHT_FRAME,),
     "portrait_and_landscape": (_UPRIGHT_FRAME, _LYING_DOWN_FRAME),
     "portrait_beside_landscape": _upright_beside_lying_down(),
+    "portrait_cut_from_landscape": _upright_cut_from_lying_down(),
     "question": _question(),
     "redo_arrow": _history_arrow(forward=True),
     "regenerate_corner": _REGENERATE_CORNER,
