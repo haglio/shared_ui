@@ -10,7 +10,7 @@ import weakref
 from pathlib import Path
 
 import shiboken6
-from PySide6.QtCore import QObject, QThread
+from PySide6.QtCore import QObject, Qt, QThread
 from PySide6.QtWidgets import QWidget
 
 from shared_ui import application as application_module
@@ -18,6 +18,7 @@ from shared_ui.application import (
     application,
     close_the_windows_it_opened,
     delete_what_python_still_owns,
+    the_windows_shown,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -239,3 +240,19 @@ def test_the_windows_a_main_window_opened_close_with_it():
     assert main.isVisible()
     shiboken6.delete(opened)
     shiboken6.delete(main)
+
+
+def test_the_windows_shown_are_its_visible_windows_and_dialogs_never_its_tool_windows(qapp):
+    window, tool, hidden = QWidget(), QWidget(None, Qt.WindowType.Tool), QWidget()
+    window.show()
+    tool.show()
+    try:
+        shown = the_windows_shown()
+    finally:
+        for each in (window, tool, hidden):
+            each.close()
+            each.deleteLater()
+
+    assert window in shown
+    assert tool not in shown
+    assert hidden not in shown

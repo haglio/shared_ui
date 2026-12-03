@@ -10,13 +10,14 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 
 import shiboken6
-from PySide6.QtCore import QObject, QThread
+from PySide6.QtCore import QObject, Qt, QThread
 from PySide6.QtWidgets import QApplication, QWidget
 
 from shared_ui.gui_thread_collection import collect_cycles_on_the_gui_thread
 from shared_ui.tooltip_reach import dress_tooltips
 
 _log = logging.getLogger(__name__)
+_WINDOWS = (Qt.WindowType.Window, Qt.WindowType.Dialog)
 
 
 @contextmanager
@@ -33,6 +34,11 @@ def application(argv: list[str]) -> Iterator[QApplication]:
     finally:
         collection.stop()
         delete_what_python_still_owns(app)
+
+
+def the_windows_shown() -> list[QWidget]:
+    return [window for window in QApplication.topLevelWidgets()
+            if window.isVisible() and window.windowType() in _WINDOWS]
 
 
 def close_the_windows_it_opened(main: QWidget) -> None:
