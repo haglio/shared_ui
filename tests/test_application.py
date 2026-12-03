@@ -67,8 +67,8 @@ def test_an_application_made_elsewhere_is_handed_through_and_left_alone(qapp):
     assert shiboken6.isValid(window)
 
 
-def test_an_application_made_here_has_what_python_owns_deleted_as_the_block_ends(monkeypatch):
-    made, deleted_for = [], []
+def _made_here(monkeypatch, **stand_ins) -> list:
+    made = []
 
     class _NoApplicationYet:
         @staticmethod
@@ -79,10 +79,17 @@ def test_an_application_made_here_has_what_python_owns_deleted_as_the_block_ends
             made.append(argv)
 
     monkeypatch.setattr(application_module, "QApplication", _NoApplicationYet)
-    monkeypatch.setattr(application_module, "delete_what_python_still_owns", deleted_for.append)
-    monkeypatch.setattr(application_module, "dress_tooltips", lambda _app: None)
-    monkeypatch.setattr(application_module, "collect_cycles_on_the_gui_thread",
-                        lambda _app: _CollectionStandIn([], _app))
+    for name, stand_in in ({"delete_what_python_still_owns": lambda _app: None,
+                            "dress_tooltips": lambda _app: None,
+                            "collect_cycles_on_the_gui_thread":
+                                lambda app: _CollectionStandIn([], app)} | stand_ins).items():
+        monkeypatch.setattr(application_module, name, stand_in)
+    return made
+
+
+def test_an_application_made_here_has_what_python_owns_deleted_as_the_block_ends(monkeypatch):
+    deleted_for = []
+    made = _made_here(monkeypatch, delete_what_python_still_owns=deleted_for.append)
 
     with application(["an app"]) as app:
         assert deleted_for == []
@@ -93,20 +100,7 @@ def test_an_application_made_here_has_what_python_owns_deleted_as_the_block_ends
 
 def test_an_application_made_here_has_its_tooltips_dressed(monkeypatch):
     dressed = []
-
-    class _NoApplicationYet:
-        @staticmethod
-        def instance():
-            return None
-
-        def __init__(self, argv):
-            pass
-
-    monkeypatch.setattr(application_module, "QApplication", _NoApplicationYet)
-    monkeypatch.setattr(application_module, "delete_what_python_still_owns", lambda _app: None)
-    monkeypatch.setattr(application_module, "dress_tooltips", dressed.append)
-    monkeypatch.setattr(application_module, "collect_cycles_on_the_gui_thread",
-                        lambda _app: _CollectionStandIn([], _app))
+    _made_here(monkeypatch, dress_tooltips=dressed.append)
 
     with application(["an app"]) as app:
         assert dressed == [app]
@@ -125,22 +119,11 @@ def test_an_application_made_here_collects_cycles_on_its_gui_thread_until_the_bl
         monkeypatch):
     made_for, collections = [], []
 
-    class _NoApplicationYet:
-        @staticmethod
-        def instance():
-            return None
-
-        def __init__(self, argv):
-            pass
-
     def collect(app):
         collections.append(_CollectionStandIn(made_for, app))
         return collections[-1]
 
-    monkeypatch.setattr(application_module, "QApplication", _NoApplicationYet)
-    monkeypatch.setattr(application_module, "delete_what_python_still_owns", lambda _app: None)
-    monkeypatch.setattr(application_module, "dress_tooltips", lambda _app: None)
-    monkeypatch.setattr(application_module, "collect_cycles_on_the_gui_thread", collect)
+    _made_here(monkeypatch, collect_cycles_on_the_gui_thread=collect)
 
     with application(["an app"]) as app:
         assert made_for == [app]
@@ -257,22 +240,6 @@ def test_the_windows_shown_are_its_visible_windows_and_dialogs_never_its_tool_wi
     assert window in shown
     assert tool not in shown
     assert hidden not in shown
-
-
-def _made_here(monkeypatch):
-    class _NoApplicationYet:
-        @staticmethod
-        def instance():
-            return None
-
-        def __init__(self, argv):
-            pass
-
-    monkeypatch.setattr(application_module, "QApplication", _NoApplicationYet)
-    monkeypatch.setattr(application_module, "delete_what_python_still_owns", lambda _app: None)
-    monkeypatch.setattr(application_module, "dress_tooltips", lambda _app: None)
-    monkeypatch.setattr(application_module, "collect_cycles_on_the_gui_thread",
-                        lambda _app: _CollectionStandIn([], _app))
 
 
 def _steps_another_thread_computes_per_file_look(looks: int) -> float:
