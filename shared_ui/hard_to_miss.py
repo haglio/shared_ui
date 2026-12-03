@@ -4,18 +4,18 @@ import winsound
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 
-from PySide6.QtCore import QEvent, QObject, QPropertyAnimation, QRect, QSize, Qt
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPixmap, QScreen
-from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
+from PySide6.QtCore import QPropertyAnimation, QRect, QSize, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPixmap
+from PySide6.QtWidgets import QWidget
 
-from shared_ui.asking import yes_or_no
+from shared_ui.application import the_windows_shown
+from shared_ui.asking import asked_at
 from shared_ui.palette import BLACK
 
 _FADE_MS = 200
 _BLUR_DIVISOR = 16
 _DIM = 0.55
 _ABOVE_EVERYTHING = Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
-_WINDOWS_HE_SEES = (Qt.WindowType.Window, Qt.WindowType.Dialog)
 
 
 def blurred_and_dimmed(pixmap: QPixmap, size: QSize) -> QPixmap:
@@ -72,28 +72,9 @@ def hard_to_miss(window: QWidget, also: Iterable[QRect] = ()) -> Iterator[None]:
 
 
 def _where_the_apps_windows_are() -> list[QRect]:
-    return [shown.geometry() for shown in QApplication.topLevelWidgets()
-            if shown.isVisible() and not shown.isMinimized()
-            and shown.windowType() in _WINDOWS_HE_SEES]
+    return [shown.geometry() for shown in the_windows_shown() if not shown.isMinimized()]
 
 
 def sure(window: QWidget, title: str, question: str, *, also: Iterable[QRect] = ()) -> bool:
-    box = yes_or_no(window, title, question)
-    box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
-    box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-    box.installEventFilter(_InTheMiddleOf(window.screen(), box))
     with hard_to_miss(window, also):
-        return box.exec() == QMessageBox.StandardButton.Yes
-
-
-class _InTheMiddleOf(QObject):
-    def __init__(self, screen: QScreen, box: QWidget):
-        super().__init__(box)
-        self._screen = screen
-
-    def eventFilter(self, box: QObject, event: QEvent) -> bool:
-        if event.type() in (QEvent.Type.Show, QEvent.Type.Resize):
-            placed = box.frameGeometry()
-            placed.moveCenter(self._screen.availableGeometry().center())
-            box.move(placed.topLeft())
-        return False
+        return asked_at(window.screen().availableGeometry().center(), window, title, question)
