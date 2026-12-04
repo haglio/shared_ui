@@ -25,6 +25,8 @@ MESSAGE_INK: MappingProxyType[str, Rgb] = MappingProxyType(
 HEARD_MARK = "mic"
 
 _ANSWERING_WHAT_HE_SAID: ContextVar[bool] = ContextVar("answering_what_he_said", default=False)
+_ANSWERING_HIS_COMMAND: ContextVar[bool] = ContextVar("answering_his_command", default=False)
+_SHOWN_BESIDE_HIS_WORDS = frozenset({WARNING, ERROR})
 
 
 @contextmanager
@@ -34,6 +36,20 @@ def answering_what_he_said() -> Iterator[None]:
         yield
     finally:
         _ANSWERING_WHAT_HE_SAID.reset(token)
+
+
+@contextmanager
+def answering_his_command() -> Iterator[None]:
+    token = _ANSWERING_HIS_COMMAND.set(True)
+    try:
+        with answering_what_he_said():
+            yield
+    finally:
+        _ANSWERING_HIS_COMMAND.reset(token)
+
+
+def shows_beside_his_words(kind: str) -> bool:
+    return kind in _SHOWN_BESIDE_HIS_WORDS or not _ANSWERING_HIS_COMMAND.get()
 
 
 def is_answering_what_he_said() -> bool:

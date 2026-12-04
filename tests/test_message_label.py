@@ -13,9 +13,11 @@ from shared_ui.message_shape import (
     INFO,
     MESSAGE_INK,
     WARNING,
+    answering_his_command,
     answering_what_he_said,
     is_answering_what_he_said,
     mark_of_a_message_said_now,
+    shows_beside_his_words,
     time_to_read_ms,
 )
 from shared_ui.palette import GREEN, RED, TEXT_PRIMARY, YELLOW
@@ -131,3 +133,26 @@ def test_answering_what_he_said_ends_with_its_block():
     with answering_what_he_said():
         assert is_answering_what_he_said()
     assert not is_answering_what_he_said()
+
+
+@pytest.mark.parametrize("kind", [INFO, FAVORITE])
+def test_an_answer_to_his_command_leaves_his_words_alone_on_the_screen(kind):
+    with answering_his_command():
+        assert not shows_beside_his_words(kind)
+
+
+@pytest.mark.parametrize("kind", [WARNING, ERROR])
+def test_a_warning_or_an_error_shows_beside_his_words(kind):
+    with answering_his_command():
+        assert shows_beside_his_words(kind)
+
+
+@pytest.mark.parametrize("kind", [INFO, FAVORITE, WARNING, ERROR])
+def test_every_message_shows_when_no_command_of_his_is_being_answered(kind):
+    with answering_what_he_said():
+        assert shows_beside_his_words(kind)
+
+
+def test_an_answer_to_his_command_carries_the_microphone():
+    with answering_his_command():
+        assert mark_of_a_message_said_now() == HEARD_MARK
