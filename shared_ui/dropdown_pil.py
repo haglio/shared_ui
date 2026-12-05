@@ -26,17 +26,18 @@ def arrow_down(size: int) -> Image.Image:
     return pil_icon("chevron_right", size, TEXT_MUTED).rotate(-90, expand=False)
 
 
-def _written(pen: ImageDraw.ImageDraw, rect: Rect, text: str, font) -> None:
+def _written(pen: ImageDraw.ImageDraw, rect: Rect, text: str, font, *, dim: bool = False) -> None:
     x, y, _width, height = rect
     pen.text((x + BUTTON_PAD_H_TIGHT, y + height / 2), text, font=font, anchor="lm",
-             fill=(*TEXT_PRIMARY, CHANNEL_MAX))
+             fill=(*(TEXT_MUTED if dim else TEXT_PRIMARY), CHANNEL_MAX))
 
 
-def paint_field(image: Image.Image, rect: Rect, text: str, font, *, lit: bool = False) -> None:
+def paint_field(image: Image.Image, rect: Rect, text: str, font, *, lit: bool = False,
+                dim: bool = False) -> None:
     x, y, width, height = rect
     pen = ImageDraw.Draw(image)
     button(pen, rect, BG_BUTTON, lit=lit)
-    _written(pen, rect, text, font)
+    _written(pen, rect, text, font, dim=dim)
     image.alpha_composite(arrow_down(ARROW_PX), (x + width - ARROW_PX - BUTTON_GAP,
                                                  y + (height - ARROW_PX) // 2))
 

@@ -4,7 +4,15 @@ from PIL import Image
 
 from shared_ui.dropdown_pil import ARROW_PX, arrow_down, paint_field, paint_list
 from shared_ui.lettering import load_font
-from shared_ui.palette import BG_BUTTON, BG_PRIMARY, BG_TERTIARY, BLUE, TEXT_PRIMARY, hovered
+from shared_ui.palette import (
+    BG_BUTTON,
+    BG_PRIMARY,
+    BG_TERTIARY,
+    BLUE,
+    TEXT_MUTED,
+    TEXT_PRIMARY,
+    hovered,
+)
 from shared_ui.spacing import BUTTON_GAP
 
 FONT = load_font(11)
@@ -17,9 +25,9 @@ def _image() -> Image.Image:
     return Image.new("RGBA", (120, 110), (*BG_PRIMARY, 255))
 
 
-def _field(text: str = "Alpha", *, lit: bool = False) -> Image.Image:
+def _field(text: str = "Alpha", *, lit: bool = False, dim: bool = False) -> Image.Image:
     image = _image()
-    paint_field(image, FIELD, text, FONT, lit=lit)
+    paint_field(image, FIELD, text, FONT, lit=lit, dim=dim)
     return image
 
 
@@ -56,6 +64,16 @@ class TestTheField:
 
         assert min(inked) < width // 4
         assert max(inked) < arrow_starts - 1
+
+    def test_dimmed_writes_its_words_in_the_muted_ink_and_never_the_primary(self):
+        x, y, width, height = FIELD
+        words = [(x + column, py) for column in range(width - ARROW_PX - BUTTON_GAP)
+                 for py in range(y, y + height)]
+
+        dimmed = _field("Gamma", dim=True)
+
+        assert any(_near(_color(dimmed, px, py), TEXT_MUTED) for px, py in words)
+        assert not any(_near(_color(dimmed, px, py), TEXT_PRIMARY) for px, py in words)
 
     def test_says_what_it_is_handed(self):
         assert _field("Alpha").tobytes() != _field("Gamma").tobytes()
