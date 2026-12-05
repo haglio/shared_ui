@@ -15,6 +15,7 @@ from shared_ui.message_shape import (
     WARNING,
     answering_his_command,
     answering_what_he_said,
+    is_answering_his_command,
     is_answering_what_he_said,
     mark_of_a_message_said_now,
     shows_beside_his_words,
@@ -156,3 +157,11 @@ def test_every_message_shows_when_no_command_of_his_is_being_answered(kind):
 def test_an_answer_to_his_command_carries_the_microphone():
     with answering_his_command():
         assert mark_of_a_message_said_now() == HEARD_MARK
+
+
+def test_answering_his_command_ends_with_its_block_and_is_more_than_answering_his_words():
+    with answering_what_he_said():
+        assert not is_answering_his_command()
+    with answering_his_command():
+        assert is_answering_his_command()
+    assert not is_answering_his_command()
