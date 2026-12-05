@@ -49,7 +49,11 @@ def answering_his_command() -> Iterator[None]:
 
 
 def shows_beside_his_words(kind: str) -> bool:
-    return kind in _SHOWN_BESIDE_HIS_WORDS or not _ANSWERING_HIS_COMMAND.get()
+    return kind in _SHOWN_BESIDE_HIS_WORDS or not is_answering_his_command()
+
+
+def is_answering_his_command() -> bool:
+    return _ANSWERING_HIS_COMMAND.get()
 
 
 def is_answering_what_he_said() -> bool:
