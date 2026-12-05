@@ -9,6 +9,7 @@ from PySide6.QtCore import QEvent, QObject, QRect
 from PySide6.QtGui import Qt
 from PySide6.QtWidgets import QAbstractItemView, QToolTip, QWidget
 
+from shared_ui.app_wide_events import on_every
 from shared_ui.palette import WHITE, as_hex
 
 __all__ = ["LONGEST_LINE", "shape_long_tooltips", "shaped"]
@@ -28,21 +29,19 @@ def shaped(text: str, *, lead: str = "") -> str:
     return '<p style="white-space:pre">' + block + "</p>"
 
 
-class _ShapeLongTooltips(QObject):
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if event.type() != QEvent.Type.ToolTip or not isinstance(watched, QWidget):
-            return False
-        text, area = _tooltip_under(watched, event.pos())
-        block = shaped(text)
-        if block == text:
-            return False
-        QToolTip.showText(event.globalPos(), block, watched, area)
-        return True
+def _show_a_long_tooltip_as_a_block(watched: QObject, event: QEvent) -> bool:
+    if not isinstance(watched, QWidget):
+        return False
+    text, area = _tooltip_under(watched, event.pos())
+    block = shaped(text)
+    if block == text:
+        return False
+    QToolTip.showText(event.globalPos(), block, watched, area)
+    return True
 
 
 def shape_long_tooltips(app) -> None:
-    if app.findChild(_ShapeLongTooltips) is None:
-        app.installEventFilter(_ShapeLongTooltips(app))
+    on_every(QEvent.Type.ToolTip, _show_a_long_tooltip_as_a_block, app)
 
 
 def _tooltip_under(widget: QWidget, pos) -> tuple[str, QRect]:

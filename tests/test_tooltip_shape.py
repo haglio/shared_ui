@@ -3,7 +3,7 @@ from __future__ import annotations
 import html
 
 import pytest
-from PySide6.QtCore import QEvent, QObject, QPoint
+from PySide6.QtCore import QEvent, QPoint
 from PySide6.QtGui import QHelpEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QToolTip,
 )
 
+from shared_ui.app_wide_events import kept_as_they_were
 from shared_ui.colors import WHITE, dress_application
 from shared_ui.tooltip_shape import shape_long_tooltips, shaped
 
@@ -25,13 +26,10 @@ LONG = ("How strictly the model obeys the prompt. Too low drifts off it; too hig
 @pytest.fixture
 def undone(qapp):
     sheet, look = qapp.styleSheet(), qapp.palette()
-    yield qapp
+    with kept_as_they_were(qapp):
+        yield qapp
     qapp.setStyleSheet(sheet)
     qapp.setPalette(look)
-    for shaper in qapp.findChildren(QObject):
-        if type(shaper).__name__ == "_ShapeLongTooltips":
-            qapp.removeEventFilter(shaper)
-            shaper.setParent(None)
 
 
 def _hover(widget, at: QPoint) -> None:
