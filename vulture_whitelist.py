@@ -10,7 +10,6 @@ _.paintEvent
 _.nextCheckState
 _.mouseMoveEvent
 _.mouseReleaseEvent
-_.eventFilter
 _.expandingDirections
 _.set_group_spacing
 _.placed_from_since
