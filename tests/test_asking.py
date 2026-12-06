@@ -88,3 +88,18 @@ def test_a_question_asked_at_a_point_has_yes_as_the_default(qapp, monkeypatch):
     [box] = asked_
     assert box.default == QMessageBox.StandardButton.Yes
     over.deleteLater()
+
+
+def test_a_question_asked_at_a_point_is_placed_there_before_it_opens(qapp, monkeypatch):
+    over = QWidget()
+    placed_before_opening = []
+
+    def opening(box):
+        placed_before_opening.append(box.testAttribute(Qt.WidgetAttribute.WA_Moved))
+        return QMessageBox.StandardButton.No
+    monkeypatch.setattr(QMessageBox, "exec", opening)
+
+    asked_at(QPoint(900, 500), over, "Clear ComfyUI's queue", "Clear it?")
+
+    assert placed_before_opening == [True]
+    over.deleteLater()
