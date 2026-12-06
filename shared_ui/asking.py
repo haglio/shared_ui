@@ -27,6 +27,14 @@ def placed_at(point: QPoint, size: QSize, area: QRect) -> QPoint:
     return QPoint(left, top)
 
 
+def _screen_holding(point: QPoint, box: QWidget):
+    return QGuiApplication.screenAt(point) or box.screen()
+
+
+def _place(box: QWidget, point: QPoint, size: QSize) -> None:
+    box.move(placed_at(point, size, _screen_holding(point, box).availableGeometry()))
+
+
 class _PlacedWhenShown(QObject):
     def __init__(self, box: QWidget, point: QPoint) -> None:
         super().__init__(box)
@@ -35,14 +43,14 @@ class _PlacedWhenShown(QObject):
 
     def eventFilter(self, box, event) -> bool:
         if event.type() == QEvent.Type.ShowToParent:
-            screen = QGuiApplication.screenAt(self._point) or box.screen()
-            box.move(placed_at(self._point, box.frameGeometry().size(),
-                               screen.availableGeometry()))
+            _place(box, self._point, box.frameGeometry().size())
         return False
 
 
 def asked_at(point: QPoint, over: QWidget, title: str, question: str) -> bool:
     box = yes_or_no(over, title, question)
     box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
+    box.setScreen(_screen_holding(point, box))
+    _place(box, point, box.sizeHint())
     _PlacedWhenShown(box, point)
     return box.exec() == _YES
