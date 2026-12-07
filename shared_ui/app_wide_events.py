@@ -8,11 +8,16 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
-__all__ = ["Handler", "kept_as_they_were", "on_every", "when_a_window_shows"]
+__all__ = ["FamilyApplication", "Handler", "asking_for_tooltips", "kept_as_they_were", "on_every",
+           "when_a_window_shows"]
 
 Handler = Callable[[QObject, QEvent], bool]
+
+
+class FamilyApplication(QApplication):
+    pass
 
 
 class _OneFilter(QObject):
@@ -73,6 +78,11 @@ def when_a_window_shows(act: Callable[[QWidget], None], app: QCoreApplication | 
                         *, owner: QObject | None = None) -> Callable[[], None]:
     """Qt sends Show before it maps the window, so before Windows makes its taskbar button."""
     return on_every(QEvent.Type.Show, _WhenAWindowShows(act), app, owner=owner)
+
+
+@contextmanager
+def asking_for_tooltips(_app: QCoreApplication | None = None) -> Iterator[None]:
+    yield
 
 
 @contextmanager

@@ -2,11 +2,17 @@ from __future__ import annotations
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QEvent, QObject, QPoint, QTimer
-from PySide6.QtGui import QHelpEvent, QKeyEvent, Qt
+from PySide6.QtCore import QEvent, QObject, QTimer
+from PySide6.QtGui import QKeyEvent, Qt
 from PySide6.QtWidgets import QApplication, QLabel
 
-from shared_ui.app_wide_events import kept_as_they_were, on_every, when_a_window_shows
+from shared_ui.app_wide_events import (
+    FamilyApplication,
+    kept_as_they_were,
+    on_every,
+    when_a_window_shows,
+)
+from shared_ui.testing import hover
 
 
 @pytest.fixture
@@ -20,9 +26,12 @@ def _press(widget) -> bool:
                                                     Qt.KeyboardModifier.NoModifier))
 
 
-def _hover(widget) -> None:
-    at = QPoint(2, 2)
-    QApplication.sendEvent(widget, QHelpEvent(QEvent.Type.ToolTip, at, widget.mapToGlobal(at)))
+def test_the_family_makes_its_own_application(qapp):
+    assert isinstance(qapp, FamilyApplication)
+
+
+def test_a_suite_whose_application_pytest_qt_makes_gets_the_familys(qapp_cls):
+    assert qapp_cls is FamilyApplication
 
 
 def test_a_handler_hears_every_event_of_its_type_and_no_other(app):
@@ -31,7 +40,7 @@ def test_a_handler_hears_every_event_of_its_type_and_no_other(app):
     label = QLabel()
 
     _press(label)
-    _hover(label)
+    hover(label)
 
     assert heard == [(label, QEvent.Type.KeyPress)]
 

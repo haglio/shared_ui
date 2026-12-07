@@ -13,10 +13,11 @@ from unittest.mock import patch
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
-from PySide6.QtGui import QCursor, QImage, QMouseEvent, QRegion
+from PySide6.QtGui import QCursor, QHelpEvent, QImage, QMouseEvent, QRegion
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from shared_ui import icons
+from shared_ui.app_wide_events import FamilyApplication, asking_for_tooltips
 from shared_ui.colors import BG_PRIMARY
 
 
@@ -135,6 +136,17 @@ def toolkits_loaded_by_importing(*modules: str) -> set[str]:
         f"the probe read {read_from}, not the tree under test at {_THIS_TREE}"
     )
     return set(json.loads(toolkits))
+
+
+@pytest.fixture(scope="session")
+def qapp_cls() -> type[QApplication]:
+    return FamilyApplication
+
+
+def hover(widget: QWidget, at: QPoint | None = None) -> None:
+    at = at if at is not None else QPoint(2, 2)
+    with asking_for_tooltips():
+        QApplication.sendEvent(widget, QHelpEvent(QEvent.Type.ToolTip, at, widget.mapToGlobal(at)))
 
 
 def ground(widget: QWidget) -> str:

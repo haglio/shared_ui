@@ -14,6 +14,7 @@ import shiboken6
 from PySide6.QtCore import QObject, Qt, QThread
 from PySide6.QtWidgets import QApplication, QWidget
 
+from shared_ui.app_wide_events import FamilyApplication
 from shared_ui.gui_thread_collection import collect_cycles_on_the_gui_thread
 from shared_ui.tooltip_reach import dress_tooltips
 
@@ -29,11 +30,11 @@ _ASKS_FOR_PYTHON_AT_ONCE_S = 0.0005
 
 @contextmanager
 def application(argv: list[str]) -> Iterator[QApplication]:
-    made_elsewhere = QApplication.instance()
+    made_elsewhere = FamilyApplication.instance()
     if made_elsewhere is not None:
         yield made_elsewhere
         return
-    app = QApplication(argv)
+    app = FamilyApplication(argv)
     dress_tooltips(app)
     collection = collect_cycles_on_the_gui_thread(app)
     handed_over_every = sys.getswitchinterval()

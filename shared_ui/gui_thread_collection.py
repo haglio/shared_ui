@@ -32,12 +32,19 @@ class GuiThreadCollection(QObject):
             gc.enable()
 
 
+def _the_familys(kind: type[QCoreApplication]) -> type[QCoreApplication]:
+    from PySide6.QtWidgets import QApplication  # noqa: PLC0415 -- this module stays free of widgets
+
+    from shared_ui.app_wide_events import FamilyApplication  # noqa: PLC0415
+    return FamilyApplication if kind is QApplication else kind
+
+
 def collect_cycles_on_the_gui_thread(app: QObject) -> GuiThreadCollection:
     return GuiThreadCollection(app)
 
 
 def the_application[App: QCoreApplication](kind: type[App], argv: list[str]) -> App:
-    app = kind.instance() or kind(argv)
+    app = kind.instance() or _the_familys(kind)(argv)
     on_its_gui_thread = QThread.currentThread() == app.thread()
     if on_its_gui_thread and app.findChild(GuiThreadCollection) is None:
         collect_cycles_on_the_gui_thread(app)

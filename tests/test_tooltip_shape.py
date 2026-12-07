@@ -3,10 +3,8 @@ from __future__ import annotations
 import html
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint
-from PySide6.QtGui import QHelpEvent
+from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import (
-    QApplication,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -17,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from shared_ui.app_wide_events import kept_as_they_were
 from shared_ui.colors import WHITE, dress_application
+from shared_ui.testing import hover
 from shared_ui.tooltip_shape import shape_long_tooltips, shaped
 
 LONG = ("How strictly the model obeys the prompt. Too low drifts off it; too high burns "
@@ -30,10 +29,6 @@ def undone(qapp):
         yield qapp
     qapp.setStyleSheet(sheet)
     qapp.setPalette(look)
-
-
-def _hover(widget, at: QPoint) -> None:
-    QApplication.sendEvent(widget, QHelpEvent(QEvent.Type.ToolTip, at, widget.mapToGlobal(at)))
 
 
 def test_a_short_tooltip_stays_one_line():
@@ -73,7 +68,7 @@ def test_the_dressed_app_shows_a_long_tooltip_as_a_block(undone):
     label.setToolTip(LONG)
     label.show()
 
-    _hover(label, QPoint(2, 2))
+    hover(label, QPoint(2, 2))
 
     assert QToolTip.text() == shaped(LONG)
     label.close()
@@ -87,7 +82,7 @@ def test_the_dressed_app_shows_a_long_choice_tooltip_as_a_block(undone):
     choices.addItem(item)
     choices.show()
 
-    _hover(choices.viewport(), choices.visualItemRect(item).center())
+    hover(choices.viewport(), choices.visualItemRect(item).center())
 
     assert QToolTip.text() == shaped(LONG)
     choices.close()
@@ -101,7 +96,7 @@ def test_an_app_that_keeps_its_own_style_sheet_can_still_shape_a_table_cells_too
     table.setItem(0, 0, cell)
     table.show()
 
-    _hover(table.viewport(), table.visualItemRect(cell).center())
+    hover(table.viewport(), table.visualItemRect(cell).center())
 
     assert QToolTip.text() == shaped(LONG)
     table.close()
