@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, Qt
-from PySide6.QtGui import QHelpEvent, QIcon, QPainter, QPixmap
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
-    QApplication,
     QHBoxLayout,
     QPushButton,
     QToolButton,
@@ -15,6 +14,7 @@ from PySide6.QtWidgets import (
 from shared_ui.colors import TEXT_PRIMARY
 from shared_ui.icon_geometry import tooltip_for
 from shared_ui.icons import draw_icon, icon_pixmap, qt_icon
+from shared_ui.testing import hover
 
 _AN_ICON_THIS_VERSION_LACKS = "an_icon_from_another_version"
 _WHY = ("This button's icon is missing from this version of the app.\n"
@@ -52,9 +52,7 @@ def _placed(host: QWidget, button):
 
 
 def _hover(button) -> str:
-    point = QPoint(2, 2)
-    QApplication.sendEvent(button, QHelpEvent(QEvent.Type.ToolTip, point,
-                                              button.mapToGlobal(point)))
+    hover(button)
     return QToolTip.text()
 
 

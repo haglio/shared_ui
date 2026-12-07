@@ -78,7 +78,7 @@ def _made_here(monkeypatch, **stand_ins) -> list:
         def __init__(self, argv):
             made.append(argv)
 
-    monkeypatch.setattr(application_module, "QApplication", _NoApplicationYet)
+    monkeypatch.setattr(application_module, "FamilyApplication", _NoApplicationYet)
     for name, stand_in in ({"delete_what_python_still_owns": lambda _app: None,
                             "dress_tooltips": lambda _app: None,
                             "collect_cycles_on_the_gui_thread":
