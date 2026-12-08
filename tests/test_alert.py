@@ -15,6 +15,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QLabel, QPushButton
 
 from shared_ui.alert import (
+    ACTED,
     DISMISSED,
     ICON_SIZE,
     MESSAGE_WIDTH_MAX,
@@ -27,6 +28,7 @@ from shared_ui.alert import (
     show_alert,
     show_error,
     show_warning,
+    warn_offering,
 )
 from shared_ui.chrome import family_stylesheet
 from shared_ui.colors import (
@@ -199,6 +201,64 @@ def test_dismiss_is_set_in_the_body_font_ok_wears():
     *_, ok, dismiss = _buttons_left_to_right(dlg)
 
     assert dismiss.font() == ok.font() == make_font(size=SIZE_BODY)
+
+
+def test_a_warning_offering_an_action_shows_it_left_of_dismiss_and_enter_presses_dismiss():
+    dlg = AlertDialog("Example App", "Another copy is running.", level=Level.WARNING,
+                      button_text="Dismiss", action="End other and retry")
+
+    assert [button.text() for button in _buttons_left_to_right(dlg)] == ["End other and retry", "Dismiss"]
+    assert _ok(dlg).text() == "Dismiss"
+
+
+def test_enter_on_a_warning_offering_an_action_closes_it_as_dismissed_without_acting():
+    dlg = AlertDialog("Example App", "Another copy is running.", level=Level.WARNING,
+                      button_text="Dismiss", action="End other and retry")
+    dlg.show()
+    QApplication.processEvents()
+
+    QTest.keyClick(dlg, Qt.Key.Key_Return)
+    closed_as = (dlg.isVisible(), dlg.result())
+    dlg.close()
+
+    assert closed_as == (False, QDialog.DialogCode.Accepted)
+
+
+def test_the_action_closes_the_dialog_as_acted_on():
+    dlg = AlertDialog("Example App", "Another copy is running.", level=Level.WARNING,
+                      button_text="Dismiss", action="End other and retry")
+    action, _dismiss = _buttons_left_to_right(dlg)
+
+    action.click()
+
+    assert dlg.result() == ACTED
+
+
+def test_the_action_is_set_in_the_body_font_dismiss_wears():
+    dlg = AlertDialog("Example App", "Another copy is running.", level=Level.WARNING,
+                      button_text="Dismiss", action="End other and retry")
+    action, dismiss = _buttons_left_to_right(dlg)
+
+    assert action.font() == dismiss.font() == make_font(size=SIZE_BODY)
+
+
+@pytest.mark.parametrize(
+    ("closed_with", "acted"),
+    [
+        (ACTED, True),
+        (QDialog.DialogCode.Accepted.value, False),
+        (QDialog.DialogCode.Rejected.value, False),
+    ],
+)
+def test_warn_offering_says_whether_the_person_chose_the_action(closed_with, acted, tmp_path):
+    icon = tmp_path / "app.png"
+    with patch("shared_ui.alert.AlertDialog") as dialog:
+        dialog.return_value.exec.return_value = closed_with
+        answer = warn_offering("Example App", "Another copy is running.", action="End other and retry", icon=icon)
+
+    assert answer is acted
+    dialog.assert_called_once_with("Example App", "Another copy is running.", level=Level.WARNING, icon=icon,
+                                   button_text="Dismiss", action="End other and retry")
 
 
 def test_the_message_and_the_button_are_set_in_the_familys_body_font():

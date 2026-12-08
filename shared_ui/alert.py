@@ -42,6 +42,7 @@ MESSAGE_WIDTH_MIN = 340
 MESSAGE_WIDTH_MAX = 480
 
 DISMISSED = QDialog.DialogCode.Accepted.value + 1
+ACTED = DISMISSED + 1
 
 
 
@@ -134,6 +135,7 @@ class _AlertLook:
     button_text: str = "OK"
     links: Sequence[Link] = ()
     dismissible: bool = False
+    action: str | None = None
     work_on_this: WorkOnThis | None = None
 
 
@@ -200,6 +202,17 @@ class AlertDialog(QDialog):
         said.addWidget(icon)
         said.addLayout(column, stretch=1)
 
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(
+            MARGIN_DIALOG, MARGIN_DIALOG, MARGIN_DIALOG, MARGIN_DIALOG
+        )
+        outer.setSpacing(GAP_DIALOG)
+        outer.addLayout(said)
+        outer.addLayout(self._buttons(chosen, title, message))
+        if chosen.level is Level.ERROR:
+            self._keep_copy_as_wide_as_copied()
+
+    def _buttons(self, chosen: _AlertLook, title: str, message: str) -> QHBoxLayout:
         ok = _button(chosen.button_text, self.accept)
         ok.setDefault(True)
 
@@ -212,19 +225,12 @@ class AlertDialog(QDialog):
             work_on_this = _button(WORK_ON_THIS, self._open_and_close)
             work_on_this.setToolTip(WORK_ON_THIS_TIP)
             buttons.addWidget(work_on_this)
+        if chosen.action is not None:
+            buttons.addWidget(_button(chosen.action, lambda: self.done(ACTED)))
         buttons.addWidget(ok)
         if chosen.dismissible:
             buttons.addWidget(_button("Dismiss", lambda: self.done(DISMISSED)))
-
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(
-            MARGIN_DIALOG, MARGIN_DIALOG, MARGIN_DIALOG, MARGIN_DIALOG
-        )
-        outer.setSpacing(GAP_DIALOG)
-        outer.addLayout(said)
-        outer.addLayout(buttons)
-        if chosen.level is Level.ERROR:
-            self._keep_copy_as_wide_as_copied()
+        return buttons
 
     def _offer_to_copy(self, title: str, message: str) -> QPushButton:
         self._said = copyable_alert.said(title, message)
@@ -252,14 +258,22 @@ class AlertDialog(QDialog):
 
 
 def show_alert(title: str, message: str, **look) -> bool:
+    return _closed_with(title, message, **look) == DISMISSED
+
+
+def warn_offering(title: str, message: str, *, action: str, icon: Path | QIcon | None = None) -> bool:
+    return _closed_with(title, message, level=Level.WARNING, icon=icon, button_text="Dismiss",
+                        action=action) == ACTED
+
+
+def _closed_with(title: str, message: str, **look) -> int:
     app = the_application(QApplication, [])
 
     def open_it() -> int:
         return AlertDialog(title, message, **look).exec()
 
     on_gui_thread = QThread.currentThread() == app.thread()
-    closed_with = open_it() if on_gui_thread else _GuiThreadCall(app.thread()).call(open_it)
-    return closed_with == DISMISSED
+    return open_it() if on_gui_thread else _GuiThreadCall(app.thread()).call(open_it)
 
 
 def show_error(title: str, message: str, *, icon: Path | QIcon | None = None, button_text: str = "OK",
