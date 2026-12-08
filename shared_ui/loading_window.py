@@ -7,17 +7,15 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from app_support import loading_screen
-from PIL import Image
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import QApplication, QDialog, QLabel, QVBoxLayout
 
 from shared_ui.foreground import bring_to_front
 from shared_ui.loading_handover import TakingOver
-from shared_ui.loading_panel import LoadingPanel, icon_image, render
+from shared_ui.loading_panel import LoadingPanel, render
+from shared_ui.loading_relay import after_the_step, dressed_panel, work_done_before_each
 from shared_ui.preview import Preview
-from shared_ui.preview_icon_pil import in_preview_ink
-from shared_ui.wordmark import wordmark_ink
 
 CANCELING = "Canceling..."
 
@@ -40,17 +38,12 @@ class LoadingWindow(QDialog):
         spec = LoadingWindowSpec(**window)
         self.setWindowTitle(spec.caption)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
-        self._done_before = _work_done_before_each(spec.steps)
+        self._done_before = work_done_before_each(spec.steps)
         self._canceling = False
         self._taking_over = TakingOver.from_the_launcher()
-        self._opening = LoadingPanel(
-            wordmark=spec.wordmark,
-            status=next(iter(self._done_before)),
-            fraction=0.0,
-            hint=spec.cancel_hint,
-            ink=wordmark_ink(spec.preview),
-            icon=_inked(icon_image(spec.icon), spec.preview),
-        )
+        self._opening = dressed_panel(
+            wordmark=spec.wordmark, icon=spec.icon, preview=spec.preview,
+            status=next(iter(self._done_before)), fraction=0.0, hint=spec.cancel_hint)
         self._panel = replace(self._opening, fraction=self._taking_over.carried(0.0))
         self._drawing = QLabel(self)
         layout = QVBoxLayout(self)
@@ -73,11 +66,8 @@ class LoadingWindow(QDialog):
     def say(self, step: str) -> None:
         if self._canceling:
             return
-        done_before = self._done_before.get(step)
-        self._panel = replace(
-            self._panel, status=step,
-            fraction=self._panel.fraction if done_before is None else self._taking_over.carried(done_before),
-        )
+        self._panel = after_the_step(self._panel, step, self._done_before,
+                                     self._taking_over.carried)
         self._show_the_panel()
 
     def _up(self) -> None:
@@ -138,17 +128,3 @@ class Loading:
         if self._window is not None:
             self._window.accept()
             self._app.processEvents()
-
-
-def _inked(icon: Image.Image | None, preview: Preview | None) -> Image.Image | None:
-    return icon if icon is None or preview is None else in_preview_ink(icon)
-
-
-def _work_done_before_each(steps: Sequence[str | tuple[str, float]]) -> dict[str, float]:
-    weighted = [(step, 1.0) if isinstance(step, str) else step for step in steps]
-    total = sum(weight for _step, weight in weighted)
-    done, before = 0.0, {}
-    for step, weight in weighted:
-        before[step] = done / total
-        done += weight
-    return before
