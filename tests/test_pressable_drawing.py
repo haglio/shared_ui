@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
@@ -35,6 +38,15 @@ def _move(widget, x: int, y: int) -> None:
         Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
 
 
+@contextmanager
+def _held(widget, at: QPoint) -> Iterator[None]:
+    QTest.mousePress(widget, Qt.MouseButton.LeftButton, pos=at)
+    try:
+        yield
+    finally:
+        QTest.mouseRelease(widget, Qt.MouseButton.LeftButton, pos=at)
+
+
 class _Drawing(PressableDrawing):
     size_painted = (20, 10)
 
@@ -48,9 +60,10 @@ def test_a_press_is_handed_on_where_it_landed():
     widget = _Drawing(pointer)
     widget.resize(40, 30)
 
-    QTest.mousePress(widget, Qt.MouseButton.LeftButton, pos=QPoint(5, 7))
+    with _held(widget, QPoint(5, 7)):
+        handed_on = list(pointer.calls)
 
-    assert pointer.calls == [("press", 5, 7)]
+    assert handed_on == [("press", 5, 7)]
 
 
 def test_the_pointer_moving_is_handed_on_where_it_is():
@@ -114,11 +127,12 @@ def test_it_repaints_after_a_press_a_move_and_a_leave_since_each_can_change_the_
     widget = _Counted(_Pointer())
     widget.resize(40, 30)
 
-    QTest.mousePress(widget, Qt.MouseButton.LeftButton, pos=QPoint(5, 7))
-    _move(widget, 12, 3)
-    QApplication.sendEvent(widget, QEvent(QEvent.Type.Leave))
+    with _held(widget, QPoint(5, 7)):
+        _move(widget, 12, 3)
+        QApplication.sendEvent(widget, QEvent(QEvent.Type.Leave))
+        updates = widget.updates
 
-    assert widget.updates == 3
+    assert updates == 3
 
 
 class _HalvesPointer(_Pointer):
