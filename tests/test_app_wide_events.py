@@ -36,10 +36,19 @@ def app(qapp):
 
 
 @pytest.fixture
-def window(app, qtbot):
+def put_away():
+    kept = []
+    yield kept.append
+    for each in kept:
+        each.close()
+        each.deleteLater()
+
+
+@pytest.fixture
+def window(app, put_away):
     shown = QWidget()
     QVBoxLayout(shown)
-    qtbot.addWidget(shown)
+    put_away(shown)
     shown.show()
     shown.activateWindow()
     wait_until(shown.isActiveWindow, pump=QApplication.processEvents)
@@ -74,7 +83,7 @@ def test_a_handler_hears_every_event_of_its_type_and_no_other(window):
     assert heard == [(window, QEvent.Type.KeyPress)]
 
 
-def test_a_key_pressed_in_a_field_is_heard_before_the_field_takes_it(window, qtbot):
+def test_a_key_pressed_in_a_field_is_heard_before_the_field_takes_it(window):
     field = QLineEdit()
     window.layout().addWidget(field)
     field.setFocus()
@@ -168,7 +177,7 @@ def test_the_family_hears_only_key_presses_windows_shown_and_tooltips(app):
 
 
 def test_a_tooltip_handler_hears_the_tooltip_the_application_asks_for_once_the_pointer_rests(
-        window, qtbot):
+        window):
     heard = []
     label = QLabel("rest on me")
     label.setToolTip("a tooltip")
@@ -225,11 +234,11 @@ def _filters_asked_about():
         sys.setprofile(None)
 
 
-def test_a_window_shown_is_told_and_a_widget_inside_it_is_not(app, qtbot):
+def test_a_window_shown_is_told_and_a_widget_inside_it_is_not(app, put_away):
     shown = []
     when_a_window_shows(shown.append)
     window = QLabel("window")
-    qtbot.addWidget(window)
+    put_away(window)
     inside = QLabel("inside", window)
 
     window.show()
@@ -239,11 +248,11 @@ def test_a_window_shown_is_told_and_a_widget_inside_it_is_not(app, qtbot):
     assert shown == [window]
 
 
-def test_a_window_put_inside_another_is_no_longer_told(app, qtbot):
+def test_a_window_put_inside_another_is_no_longer_told(app, put_away):
     shown = []
     when_a_window_shows(shown.append)
     outer = QLabel("outer")
-    qtbot.addWidget(outer)
+    put_away(outer)
     once_a_window = QLabel("once a window")
     once_a_window.show()
 
@@ -254,12 +263,12 @@ def test_a_window_put_inside_another_is_no_longer_told(app, qtbot):
     assert shown == [once_a_window, outer]
 
 
-def test_the_same_act_told_of_windows_twice_is_told_once(app, qtbot):
+def test_the_same_act_told_of_windows_twice_is_told_once(app, put_away):
     shown = []
     when_a_window_shows(shown.append)
     when_a_window_shows(shown.append)
     window = QLabel("window")
-    qtbot.addWidget(window)
+    put_away(window)
 
     window.show()
 
