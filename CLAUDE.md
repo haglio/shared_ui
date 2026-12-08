@@ -72,8 +72,11 @@ Every app opens these windows through `shared_ui.alert`, as one of two kinds:
   a reason, a path or a log -- the kind of window a person takes to a Claude
   session. It offers Copy error message, and Work on this where the app passes one.
 - **`show_warning`** for a window that is part of the app's normal use -- a
-  reminder, an "already running", a "do this first" -- whose words never change
-  and which says plainly what to do. It offers neither button.
+  reminder, a "do this first" -- whose words never change and which says
+  plainly what to do. It offers neither button.
+- **`warn_offering`** for such a window that also offers one thing to do about
+  it, on a button left of Dismiss: the "already running" window's End other and
+  retry (`shared_ui.second_copy`).
 
 An error whose message asks the user to do something only he can do (power the
 headset on, sign in to Topaz, start the right launcher) passes no Work on this: a

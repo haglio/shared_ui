@@ -25,6 +25,27 @@ def alert_shown(**how: Any):
     return patch("shared_ui.alert.show_alert", **how)
 
 
+def asked_to_end_the_other_copy(**how: Any):
+    return patch("shared_ui.second_copy.warn_offering", **how)
+
+
+class StartupWatchStandIn:
+    def __init__(self, app: str, *, log: Callable[[str], None], icon: Path | None,
+                 work_on_this: Any = None) -> None:
+        self.app = app
+        self.log = log
+        self.icon = icon
+        self.work_on_this = work_on_this
+        self.was_reached = False
+
+    def reached(self) -> None:
+        self.was_reached = True
+
+
+def startup_watch_stood_in():
+    return patch("shared_ui.startup_watch.StartupWatch", StartupWatchStandIn)
+
+
 def loading_process_opened(**how: Any):
     return patch("shared_ui.loading_process.LoadingProcess.open", **how)
 

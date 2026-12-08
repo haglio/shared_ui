@@ -16,6 +16,7 @@ from shared_ui import (
     loading_handover,
     loading_process,
     loading_window,
+    startup_watch,
 )
 from shared_ui.testing import (
     Pointer,
@@ -27,6 +28,7 @@ from shared_ui.testing import (
     icons_lacking,
     loading_at_the_click,
     loading_process_opened,
+    startup_watch_stood_in,
     taking_over_stand_in,
 )
 
@@ -71,6 +73,15 @@ def test_a_widget_still_gets_the_pointer_after_a_press_nobody_let_go_of(pointer)
         assert _lifts_under_the_pointer(pointer, _shown_button())
     finally:
         QTest.mouseRelease(pressed, Qt.MouseButton.LeftButton)
+
+
+def test_a_stood_in_startup_watch_closes_nothing_and_remembers_what_it_was_told():
+    log = []
+    with startup_watch_stood_in():
+        watch = startup_watch.StartupWatch("Example App", log=log.append, icon=None)
+        watch.reached()
+
+    assert (watch.app, watch.log, watch.icon, watch.was_reached) == ("Example App", log.append, None, True)
 
 
 def test_no_alert_reaches_the_screen():
