@@ -11,6 +11,7 @@ def session_records(named: str = "local_*") -> Iterator[Path]:
     if local:
         places += [cache / kind for cache in Path(local).glob("Packages/Claude_*/LocalCache")
                    for kind in ("Roaming", "Local")]
+    places.append(Path.home() / "Library" / "Application Support")
     for place in places:
         for data_folder in (*place.glob("Claude*"), *place.glob("Claude*/*")):
             yield from data_folder.glob(f"claude-code-sessions/*/*/{named}.json")
