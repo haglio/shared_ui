@@ -16,6 +16,7 @@ from shared_ui.loading_handover import TakingOver
 from shared_ui.loading_panel import LoadingPanel, render
 from shared_ui.loading_relay import after_the_step, dressed_panel, work_done_before_each
 from shared_ui.preview import Preview
+from shared_ui.preview_icon import app_icon
 
 CANCELING = "Canceling..."
 
@@ -37,6 +38,8 @@ class LoadingWindow(QDialog):
         super().__init__()
         spec = LoadingWindowSpec(**window)
         self.setWindowTitle(spec.caption)
+        if spec.icon is not None:
+            self.setWindowIcon(app_icon(spec.icon, spec.preview))
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         self._done_before = work_done_before_each(spec.steps)
         self._canceling = False

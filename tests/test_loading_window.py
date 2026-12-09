@@ -6,6 +6,7 @@ import pytest
 from app_support import loading_screen
 from app_support.testing import screens_measured_as
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtTest import QTest
 
 from shared_ui import loading_window
@@ -23,6 +24,10 @@ def _window(**changes) -> LoadingWindow:
     })
 
 
+def _the_color_it_wears(window: LoadingWindow) -> QColor:
+    return window.windowIcon().pixmap(16, 16).toImage().pixelColor(8, 8)
+
+
 class TestTheWindow:
     def test_it_is_the_panel_alone_under_the_caption_the_app_gives_it(self, qapp):
         window = _window()
@@ -34,6 +39,16 @@ class TestTheWindow:
     def test_its_wordmark_wears_the_accent_and_a_previews_the_preview_ink(self, qapp):
         assert _window().panel.ink == LOADING_ACCENT
         assert _window(preview=Preview("the scene list")).panel.ink == PREVIEW_INK
+
+    def test_its_taskbar_button_wears_the_apps_icon_and_a_previews_in_the_preview_ink(self, qapp, tmp_path):
+        # Windows draws a taskbar button for a window that wears no icon as a blank page.
+        icon = tmp_path / "app.png"
+        letter = QPixmap(16, 16)
+        letter.fill(QColor("#c0308f"))
+        letter.save(str(icon))
+
+        assert _the_color_it_wears(_window(icon=icon)) == QColor("#c0308f")
+        assert _the_color_it_wears(_window(icon=icon, preview=Preview("the scene list"))) == QColor(*PREVIEW_INK)
 
     def test_it_comes_up_in_front_with_the_keyboard_whoever_started_its_process(
             self, qapp, monkeypatch):
