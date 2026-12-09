@@ -47,14 +47,14 @@ def test_a_job_that_holds_its_processes_still_gets_the_window_from_a_process_ins
 
     (_command, env, flags), = popen.started
     assert not flags & subprocess.CREATE_BREAKAWAY_FROM_JOB
-    assert env[APP_ICON] == ""
+    assert APP_ICON not in env
 
 
 def test_the_process_of_its_own_shows_what_it_was_handed():
     shown = []
 
     def show(title, message, *, icon, work_on_this):
-        shown.append((title, message, icon, work_on_this))
+        shown.append((title, message, icon, work_on_this and work_on_this.link(title, message)))
 
     for work_on_this in (EXAMPLE_APPS_CHECKOUT, None):
         popen = FakePopen()
@@ -64,6 +64,7 @@ def test_the_process_of_its_own_shows_what_it_was_handed():
         error_window.main(env, show=show)
     error_window.main({TITLE: "Example App", MESSAGE: "Example App stopped.", APP_ICON: ""}, show=show)
 
-    assert shown == [("Example App", "Example App stopped.", ICON, EXAMPLE_APPS_CHECKOUT),
+    assert shown == [("Example App", "Example App stopped.", ICON,
+                      EXAMPLE_APPS_CHECKOUT.link("Example App", "Example App stopped.")),
                      ("Example App", "Example App stopped.", ICON, None),
                      ("Example App", "Example App stopped.", None, None)]

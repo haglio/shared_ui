@@ -7,6 +7,7 @@ import traceback
 from collections.abc import Callable
 from pathlib import Path
 
+from app_support.threading_utils import start_daemon_timer
 from app_support.work_on_this import WorkOnThis
 
 from shared_ui.error_window import show_error_in_a_process_of_its_own
@@ -20,17 +21,10 @@ def every_threads_stack() -> str:
                      for ident, frame in sys._current_frames().items())
 
 
-def _daemon_timer(after_s: float, then: Callable[[], None]) -> threading.Timer:
-    timer = threading.Timer(after_s, then)
-    timer.daemon = True
-    timer.start()
-    return timer
-
-
 class StartupWatch:
     def __init__(self, app: str, *, log: Callable[[str], None], icon: Path | None,
                  work_on_this: WorkOnThis | None = None,
-                 start_timer=_daemon_timer, say=show_error_in_a_process_of_its_own,
+                 start_timer=start_daemon_timer, say=show_error_in_a_process_of_its_own,
                  end: Callable[[int], None] = os._exit, stacks: Callable[[], str] = every_threads_stack) -> None:
         self._app = app
         self._log = log
