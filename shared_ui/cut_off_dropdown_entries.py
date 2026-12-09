@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QRect, Qt
+import html
+
+from PySide6.QtCore import QEvent, QObject, QRect
+from PySide6.QtGui import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -12,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from shared_ui.app_wide_events import on_every
+from shared_ui.tooltip_shape import shaped
 
 __all__ = ["name_cut_off_dropdown_entries"]
 
@@ -22,15 +26,23 @@ def name_cut_off_dropdown_entries(app) -> None:
 
 def _show_the_whole_entry(watched: QObject, event: QEvent) -> bool:
     if isinstance(watched, QComboBox):
-        entry, area = _cut_off_entry(watched), QRect()
+        entry, own, area = _cut_off_entry(watched), watched.toolTip(), QRect()
     elif isinstance(watched, QWidget) and (list_ := _open_list_of(watched)) is not None:
-        entry, area = _cut_off_row(list_, event.pos())
+        entry, own, area = _cut_off_row(list_, event.pos())
     else:
         return False
     if entry is None:
         return False
-    QToolTip.showText(event.globalPos(), entry, watched, area)
+    QToolTip.showText(event.globalPos(), _named_first(entry, own), watched, area)
     return True
+
+
+def _named_first(entry: str, own: str) -> str:
+    if not own:
+        return entry
+    if Qt.mightBeRichText(own):
+        return f"<p>{html.escape(entry, quote=False)}</p>{own}"
+    return shaped(f"{entry}\n{own}")
 
 
 def _open_list_of(viewport: QWidget) -> QAbstractItemView | None:
@@ -43,21 +55,22 @@ def _open_list_of(viewport: QWidget) -> QAbstractItemView | None:
     return list_ if holder is not None and holder.view() is list_ else None
 
 
-def _cut_off_row(list_: QAbstractItemView, pos) -> tuple[str | None, QRect]:
+def _cut_off_row(list_: QAbstractItemView, pos) -> tuple[str | None, str, QRect]:
     row = list_.indexAt(pos)
-    if not row.isValid() or row.data(Qt.ItemDataRole.ToolTipRole):
-        return None, QRect()
+    if not row.isValid():
+        return None, "", QRect()
     area = list_.visualRect(row)
     option = QStyleOptionViewItem()
     option.initFrom(list_)
     option.rect = area
     wanted = list_.itemDelegateForIndex(row).sizeHint(option, row).width()
     entry = str(row.data(Qt.ItemDataRole.DisplayRole) or "")
-    return (entry if wanted > area.width() else None), area
+    own = str(row.data(Qt.ItemDataRole.ToolTipRole) or "")
+    return (entry if wanted > area.width() else None), own, area
 
 
 def _cut_off_entry(dropdown: QComboBox) -> str | None:
-    if dropdown.isEditable() or dropdown.currentIndex() < 0 or dropdown.toolTip():
+    if dropdown.isEditable() or dropdown.currentIndex() < 0:
         return None
     option = QStyleOptionComboBox()
     dropdown.initStyleOption(option)
