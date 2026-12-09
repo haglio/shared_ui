@@ -37,7 +37,8 @@ def claude_desktop_keeps_no_records(tmp_path, monkeypatch) -> Path:
     local = tmp_path / "local app data"
     monkeypatch.setenv("LOCALAPPDATA", str(local))
     monkeypatch.setenv("APPDATA", str(tmp_path / "roaming app data"))
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    for where_python_finds_home in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(where_python_finds_home, str(tmp_path / "home"))
     return local
 
 
