@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
     QStyle,
+    QStyledItemDelegate,
     QStyleOptionComboBox,
     QStyleOptionViewItem,
     QToolTip,
@@ -60,13 +61,29 @@ def _cut_off_row(list_: QAbstractItemView, pos) -> tuple[str | None, str, QRect]
     if not row.isValid():
         return None, "", QRect()
     area = list_.visualRect(row)
-    option = QStyleOptionViewItem()
-    option.initFrom(list_)
-    option.rect = area
-    wanted = list_.itemDelegateForIndex(row).sizeHint(option, row).width()
     entry = str(row.data(Qt.ItemDataRole.DisplayRole) or "")
     own = str(row.data(Qt.ItemDataRole.ToolTipRole) or "")
-    return (entry if wanted > area.width() else None), own, area
+    return (entry if _row_room(list_, row) < _row_width_of(list_, entry) else None), own, area
+
+
+def _row_room(list_: QAbstractItemView, row) -> int:
+    # Where the delegate puts the row's text, as far as the list's visible edge, less the
+    # margin QCommonStyle leaves each side of an item's text.
+    option = QStyleOptionViewItem()
+    option.initFrom(list_)
+    option.rect = list_.visualRect(row)
+    delegate = list_.itemDelegateForIndex(row)
+    if isinstance(delegate, QStyledItemDelegate):
+        delegate.initStyleOption(option, row)
+    style = list_.style()
+    text = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, option, list_)
+    right = min(text.right(), list_.viewport().rect().right())
+    margin = style.pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin, None, list_) + 1
+    return right - text.left() + 1 - 2 * margin
+
+
+def _row_width_of(list_: QAbstractItemView, entry: str) -> int:
+    return list_.fontMetrics().horizontalAdvance(entry)
 
 
 def _cut_off_entry(dropdown: QComboBox) -> str | None:
