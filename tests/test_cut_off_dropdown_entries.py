@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QStyle, QStyleOptionComboBox, QToolTip
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QComboBox, QStyle, QStyledItemDelegate, QStyleOptionComboBox, QToolTip
 
 from shared_ui.app_wide_events import kept_as_they_were
 from shared_ui.cut_off_dropdown_entries import name_cut_off_dropdown_entries
@@ -125,5 +125,43 @@ def test_a_cut_off_row_whose_own_tooltip_is_formatted_shows_the_whole_entry_abov
     hover(list_.viewport(), list_.visualRect(row).center())
 
     assert QToolTip.text() == f"<p>Sample &amp; {LONG_NAME}</p>{formatted}"
+    dropdown.hidePopup()
+    dropdown.close()
+
+
+def test_a_row_running_past_the_edge_of_a_narrow_open_list_shows_the_whole_entry(named):
+    dropdown = _dropdown("Short", LONG_NAME, width=300)
+    dropdown.showPopup()
+    list_ = dropdown.view()
+    list_.window().resize(120, list_.window().height())
+    row = list_.model().index(1, 0)
+
+    hover(list_.viewport(), QPoint(10, list_.visualRect(row).center().y()))
+
+    assert QToolTip.text() == LONG_NAME
+    dropdown.hidePopup()
+    dropdown.close()
+
+
+class _Indented(QStyledItemDelegate):
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        option.rect.adjust(40, 0, 0, 0)
+
+
+def test_a_row_cut_off_by_its_indent_in_the_open_list_shows_the_whole_entry(named):
+    entry = "Medium length name"
+    dropdown = _dropdown("Short", entry, width=300)
+    dropdown.setItemDelegate(_Indented(dropdown))
+    dropdown.showPopup()
+    list_ = dropdown.view()
+    row = list_.model().index(1, 0)
+    fits_without_the_indent = dropdown.fontMetrics().horizontalAdvance(entry) + 30
+    list_.window().resize(fits_without_the_indent + list_.window().width() - list_.viewport().width(),
+                          list_.window().height())
+
+    hover(list_.viewport(), QPoint(50, list_.visualRect(row).center().y()))
+
+    assert QToolTip.text() == entry
     dropdown.hidePopup()
     dropdown.close()
