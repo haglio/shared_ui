@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ class FakePopen:
         self.refuse_breakaway = refuse_breakaway
 
     def __call__(self, command: list[str], *, env: dict, creationflags: int) -> None:
-        if self.refuse_breakaway and creationflags & error_window.BREAK_AWAY:
+        if self.refuse_breakaway and creationflags & subprocess.CREATE_BREAKAWAY_FROM_JOB:
             raise PermissionError("the job does not let its processes break away")
         self.started.append((command, env, creationflags))
 
@@ -35,8 +36,8 @@ def test_the_error_window_runs_in_a_process_of_its_own_that_outlives_the_one_tha
     assert Path(command[0]).parent == Path(sys.executable).parent
     assert (env[TITLE], env[MESSAGE], env[APP_ICON]) == ("Example App", "Example App stopped.", str(ICON))
     assert env["PYTHONPATH"].split(os.pathsep) == [path for path in sys.path if path]
-    assert flags & error_window.BREAK_AWAY
-    assert flags & error_window.NO_WINDOW
+    assert flags & subprocess.CREATE_BREAKAWAY_FROM_JOB
+    assert flags & subprocess.CREATE_NO_WINDOW
 
 
 def test_a_job_that_holds_its_processes_still_gets_the_window_from_a_process_inside_it():
@@ -45,7 +46,7 @@ def test_a_job_that_holds_its_processes_still_gets_the_window_from_a_process_ins
     show_error_in_a_process_of_its_own("Example App", "Example App stopped.", icon=None, popen=popen)
 
     (_command, env, flags), = popen.started
-    assert not flags & error_window.BREAK_AWAY
+    assert not flags & subprocess.CREATE_BREAKAWAY_FROM_JOB
     assert env[APP_ICON] == ""
 
 
