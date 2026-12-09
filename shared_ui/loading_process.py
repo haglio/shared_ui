@@ -16,8 +16,8 @@ from typing import IO, TYPE_CHECKING
 from app_support import loading_screen
 from PySide6.QtCore import QObject, Signal
 
+from shared_ui.loading_relay import Look
 from shared_ui.loading_window import LoadingWindow, LoadingWindowSpec
-from shared_ui.preview import Preview
 
 if TYPE_CHECKING:
     from app_support.win32 import TaskbarApp
@@ -41,10 +41,7 @@ class LoadingProcess(QObject):
              **window) -> LoadingProcess:
         shown = LoadingWindowSpec(**window)
         spec = {
-            "caption": shown.caption, "wordmark": shown.wordmark,
-            "icon": None if shown.icon is None else str(shown.icon),
-            "preview": None if shown.preview is None else shown.preview.feature,
-            "is_preview": shown.preview is not None,
+            "caption": shown.caption, **Look(shown.wordmark, shown.icon, shown.preview).written(),
             "steps": list(shown.steps), "cancel_hint": shown.cancel_hint, "app_id": app_id,
             "taskbar": None if taskbar is None else {
                 "name": taskbar.name, "icon": str(taskbar.icon), "relaunch": taskbar.relaunch},
@@ -121,10 +118,9 @@ def main(argv: Sequence[str] | None = None) -> int:  # pragma: no cover -- the w
 
 
 def run(spec: dict, lines_in: IO[str], lines_out: IO[str], app) -> int:
+    look = Look.read(spec)
     window = LoadingWindow(
-        caption=spec["caption"], wordmark=spec["wordmark"],
-        icon=None if spec["icon"] is None else Path(spec["icon"]),
-        preview=Preview(spec["preview"]) if spec["is_preview"] else None,
+        caption=spec["caption"], wordmark=look.wordmark, icon=look.icon, preview=look.preview,
         steps=[step if isinstance(step, str) else tuple(step) for step in spec["steps"]],
         cancel_hint=spec["cancel_hint"])
     if spec["app_id"]:

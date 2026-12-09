@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import json
 import socket
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
-from shared_ui.loading_relay import LoadingRelay, panel_said
+from shared_ui.loading_relay import LoadingRelay, Look, panel_said
 from shared_ui.palette import LOADING_ACCENT, PREVIEW_INK
 from shared_ui.preview import Preview
 
@@ -59,6 +61,14 @@ class TestWhatTheRelaySends:
 
     def test_words_that_are_not_a_panel_are_no_panel(self):
         assert panel_said("not a panel") is None
+
+
+@pytest.mark.parametrize("preview", [None, Preview(None), Preview("the scene list")])
+@pytest.mark.parametrize("icon", [None, Path("icons/scripture.png")])
+def test_a_look_written_down_reads_back_as_the_same_look(icon, preview):
+    look = Look(wordmark="Scripture", icon=icon, preview=preview)
+
+    assert Look.read(json.loads(json.dumps(look.written()))) == look
 
 
 def test_a_relay_given_a_port_sends_each_panel_there():

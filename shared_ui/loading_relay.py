@@ -4,7 +4,7 @@ import json
 import socket
 from collections.abc import Callable, Sequence
 from contextlib import suppress
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from PIL import Image
@@ -44,12 +44,28 @@ def after_the_step(panel: LoadingPanel, step: str, done_before: dict[str, float]
                    fraction=panel.fraction if known is None else carried(known))
 
 
+@dataclass(frozen=True)
+class Look:
+    wordmark: str
+    icon: Path | None
+    preview: Preview | None
+
+    def written(self) -> dict:
+        return {"wordmark": self.wordmark, "icon": None if self.icon is None else str(self.icon),
+                "preview": None if self.preview is None else self.preview.feature,
+                "is_preview": self.preview is not None}
+
+    @classmethod
+    def read(cls, written: dict) -> Look:
+        return cls(wordmark=written["wordmark"],
+                   icon=None if written["icon"] is None else Path(written["icon"]),
+                   preview=Preview(written["preview"]) if written["is_preview"] else None)
+
+
 class LoadingRelay:
     def __init__(self, *, wordmark: str, icon: Path | None, preview: Preview | None, steps: Steps,
                  send: Callable[[str], None]) -> None:
-        self._said = {"wordmark": wordmark, "icon": None if icon is None else str(icon),
-                      "preview": None if preview is None else preview.feature,
-                      "is_preview": preview is not None}
+        self._said = Look(wordmark, icon, preview).written()
         self._done_before = work_done_before_each(steps)
         self._panel = LoadingPanel(wordmark=wordmark, status="", fraction=0.0)
         self._send = send
@@ -69,9 +85,8 @@ class LoadingRelay:
 def panel_said(text: str) -> LoadingPanel | None:
     try:
         said = json.loads(text)
-        return dressed_panel(
-            wordmark=said["wordmark"], icon=None if said["icon"] is None else Path(said["icon"]),
-            preview=Preview(said["preview"]) if said["is_preview"] else None,
-            status=said["status"], fraction=said["fraction"])
+        look = Look.read(said)
+        return dressed_panel(wordmark=look.wordmark, icon=look.icon, preview=look.preview,
+                             status=said["status"], fraction=said["fraction"])
     except (ValueError, KeyError, TypeError):
         return None
