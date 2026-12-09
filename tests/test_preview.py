@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,7 @@ def claude_desktop_keeps_no_records(tmp_path, monkeypatch) -> Path:
     local = tmp_path / "local app data"
     monkeypatch.setenv("LOCALAPPDATA", str(local))
     monkeypatch.setenv("APPDATA", str(tmp_path / "roaming app data"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     return local
 
 
@@ -67,6 +69,13 @@ def test_the_sessions_name_is_found_where_an_app_outside_claudes_package_reads_i
 def test_the_sessions_name_is_found_where_claude_keeps_a_windows_data_beside_its_package(
         worktree, claude_desktop_keeps_no_records):
     _claude_session(claude_desktop_keeps_no_records / "Claude-Data" / "claude_example", "Example scene pausing",
+                    worktree)
+
+    assert preview_of(worktree).feature == "Example scene pausing"
+
+
+def test_the_sessions_name_is_found_where_claude_keeps_its_data_on_a_mac(worktree, tmp_path):
+    _claude_session(tmp_path / "home" / "Library" / "Application Support" / "Claude", "Example scene pausing",
                     worktree)
 
     assert preview_of(worktree).feature == "Example scene pausing"
@@ -277,3 +286,13 @@ def test_a_preview_gets_a_taskbar_button_of_its_own_beside_the_live_apps():
     preview = Preview(feature=None)
 
     assert taskbar_identity("Example.App", preview) == "Example.App.Preview"
+
+
+def test_a_script_outside_python_reads_the_name_a_preview_wears(worktree, tmp_path):
+    _claude_session(tmp_path / "home" / "Library" / "Application Support" / "Claude", "Example scene pausing",
+                    worktree)
+
+    named = subprocess.run([sys.executable, "-m", "shared_ui.preview", "Example App", str(worktree)],
+                           capture_output=True, text=True, check=True)
+
+    assert named.stdout == "Example App — preview of Example scene pausing\n"

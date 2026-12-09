@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import cache
@@ -164,3 +165,8 @@ def inked_icon_file(source: Path, preview: Preview | None, folder: Path,
         folder.mkdir(parents=True, exist_ok=True)
         write_in_preview_ink(source, inked)
     return inked
+
+
+if __name__ == "__main__":
+    app_name, checkout = sys.argv[1:]
+    print(window_title(app_name, preview_of(Path(checkout))))
