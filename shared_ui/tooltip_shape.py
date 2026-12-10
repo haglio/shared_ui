@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QAbstractItemView, QToolTip, QWidget
 from shared_ui.app_wide_events import on_every
 from shared_ui.palette import WHITE, as_hex
 
-__all__ = ["LONGEST_LINE", "shape_long_tooltips", "shaped"]
+__all__ = ["LONGEST_LINE", "shape_long_tooltips", "shaped", "view_of"]
 
 LONGEST_LINE = 80
 
@@ -44,9 +44,13 @@ def shape_long_tooltips(app) -> None:
     on_every(QEvent.Type.ToolTip, _show_a_long_tooltip_as_a_block, app)
 
 
+def view_of(viewport: QWidget) -> QAbstractItemView | None:
+    view = viewport.parent()
+    return view if isinstance(view, QAbstractItemView) and view.viewport() is viewport else None
+
+
 def _tooltip_under(widget: QWidget, pos) -> tuple[str, QRect]:
-    view = widget.parent()
-    if isinstance(view, QAbstractItemView) and view.viewport() is widget:
+    if (view := view_of(widget)) is not None:
         index = view.indexAt(pos)
         if not index.isValid():
             return "", QRect()
