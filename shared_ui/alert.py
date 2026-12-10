@@ -11,7 +11,7 @@ from pathlib import Path
 from app_support import copyable_alert
 from app_support.copyable_alert import WORK_ON_THIS, WORK_ON_THIS_TIP
 from app_support.work_on_this import WorkOnThis
-from PySide6.QtCore import QObject, Qt, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QObject, Qt, QThread, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -27,9 +27,11 @@ from shared_ui.chrome import button_rules
 from shared_ui.code_text import as_rich_text
 from shared_ui.colors import (
     BG_TERTIARY,
+    TEXT_PRIMARY,
     TEXT_SECONDARY,
     family_palette,
 )
+from shared_ui.copied import show_the_check_mark
 from shared_ui.fonts import SIZE_BODY, make_font
 from shared_ui.gui_thread_collection import the_application
 from shared_ui.icons import icon_pixmap
@@ -236,8 +238,6 @@ class AlertDialog(QDialog):
         self._said = copyable_alert.said(title, message)
         self._copy = _button(copyable_alert.COPY, self._copy_and_say_so)
         self._copy.setToolTip(copyable_alert.COPY_TIP)
-        self._back_to_copy = QTimer(self, singleShot=True, interval=copyable_alert.COPIED_SHOWN_MS)
-        self._back_to_copy.timeout.connect(self._offer_to_copy_again)
         return self._copy
 
     def _keep_copy_as_wide_as_copied(self) -> None:
@@ -246,11 +246,7 @@ class AlertDialog(QDialog):
 
     def _copy_and_say_so(self) -> None:
         QApplication.clipboard().setText(self._said)
-        self._copy.setText(copyable_alert.COPIED)
-        self._back_to_copy.start()
-
-    def _offer_to_copy_again(self) -> None:
-        self._copy.setText(copyable_alert.COPY)
+        show_the_check_mark(self._copy, color=TEXT_PRIMARY)
 
     def _open_and_close(self) -> None:
         QDesktopServices.openUrl(QUrl(self._work_on_this))

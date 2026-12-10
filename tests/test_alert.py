@@ -537,18 +537,18 @@ def test_copy_error_message_puts_the_title_and_the_message_on_the_clipboard_and_
     assert up
 
 
-def test_the_button_says_copied_for_a_moment_and_then_offers_to_copy_again_at_the_same_width():
+def test_the_button_shows_the_check_mark_for_a_moment_and_then_offers_to_copy_again_at_the_same_width():
     dlg = AlertDialog("Example App", "The scene file could not be read.")
     copy, _ok = _buttons_left_to_right(dlg)
     width = copy.sizeHint().width()
 
     copy.click()
-    said = copy.text()
+    shown = (copy.text(), copy.icon().isNull())
     wide_while_copied = copy.minimumWidth()
     back, = dlg.findChildren(QTimer)
     back.timeout.emit()
 
-    assert (said, copy.text()) == ("Copied", "Copy error message")
+    assert (shown, copy.text()) == (("", False), "Copy error message")
     assert wide_while_copied >= width
 
 
