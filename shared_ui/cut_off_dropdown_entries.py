@@ -9,14 +9,14 @@ from PySide6.QtWidgets import (
     QComboBox,
     QStyle,
     QStyledItemDelegate,
-    QStyleOptionComboBox,
     QStyleOptionViewItem,
     QToolTip,
     QWidget,
 )
 
 from shared_ui.app_wide_events import on_every
-from shared_ui.tooltip_shape import shaped
+from shared_ui.entry_area import entry_area
+from shared_ui.tooltip_shape import shaped, view_of
 
 __all__ = ["name_cut_off_dropdown_entries"]
 
@@ -47,8 +47,8 @@ def _named_first(entry: str, own: str) -> str:
 
 
 def _open_list_of(viewport: QWidget) -> QAbstractItemView | None:
-    list_ = viewport.parent()
-    if not isinstance(list_, QAbstractItemView) or list_.viewport() is not viewport:
+    list_ = view_of(viewport)
+    if list_ is None:
         return None
     holder = list_.parent()
     while holder is not None and not isinstance(holder, QComboBox):
@@ -89,18 +89,5 @@ def _row_width_of(list_: QAbstractItemView, entry: str) -> int:
 def _cut_off_entry(dropdown: QComboBox) -> str | None:
     if dropdown.isEditable() or dropdown.currentIndex() < 0:
         return None
-    option = QStyleOptionComboBox()
-    dropdown.initStyleOption(option)
-    field = dropdown.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, option,
-                                            QStyle.SubControl.SC_ComboBoxEditField, dropdown)
     entry = dropdown.currentText()
-    return entry if dropdown.fontMetrics().horizontalAdvance(entry) > _room_qt_gives(option, field) else None
-
-
-def _room_qt_gives(option: QStyleOptionComboBox, field: QRect) -> int:
-    # As QCommonStyle draws CE_ComboBoxLabel: the field less a pixel each side, and less an icon
-    # beside the entry with four pixels after it.
-    room = field.adjusted(1, 0, -1, 0).width()
-    if not option.currentIcon.isNull():
-        room -= option.iconSize.width() + 4
-    return room
+    return entry if dropdown.fontMetrics().horizontalAdvance(entry) > entry_area(dropdown).width() else None
