@@ -281,7 +281,7 @@ def test_an_icon_drawn_over_a_chip_keeps_the_chip_underneath():
 
 
 _THE_ICONS = (
-    "arrow_left", "arrow_right", "arrow_up", "bolt", "cells_in_circle", "chart", "check", "chevron_down", "chevron_left",
+    "arrow_left", "arrow_right", "arrow_up", "bolt", "broken_image", "cells_in_circle", "chart", "check", "chevron_down", "chevron_left",
     "chevron_right", "chevron_up", "chevrons_left", "chevrons_right", "circle", "circle_slash",
     "clip_to_scene", "clips", "clock", "compilation",
     "control_off", "copy", "cross", "crown", "database", "delta", "disc", "enhance_filter", "enlarge", "error",
@@ -301,6 +301,15 @@ _THE_ICONS = (
     "warning", "wave", "wave_reverse_sawtooth", "wave_sawtooth", "wave_square", "wave_triangle",
     "working",
 )
+
+
+def test_a_broken_image_is_the_photo_s_frame_torn_in_two_along_one_jagged_line():
+    left, right, *_inside = ICONS["broken_image"]
+    torn_edge = [point for point in left.points if point[0] > 12]
+    across = [(x + 3, y + 2) for x, y in torn_edge]
+
+    assert set(across) <= set(right.points)
+    assert len({x for x, _y in torn_edge}) > 2
 
 
 def test_the_plain_arrows_are_one_arrow_pointing_each_way():

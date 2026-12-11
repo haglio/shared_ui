@@ -659,6 +659,18 @@ def _lock(*, open_: bool) -> tuple:
     return (body, *shackle, keyhole)
 
 
+_TORN_EDGE = ((23, 11), (19, 17), (24, 23), (20, 29), (22, 35))
+_TORN_APART = (3, 2)
+_TORN_PEN = 3.4
+
+
+def _torn_photo() -> tuple:
+    across = tuple((x + _TORN_APART[0], y + _TORN_APART[1]) for x, y in _TORN_EDGE)
+    left = Polyline(((5, 11), (5, 35), *reversed(_TORN_EDGE), (5, 11)), _TORN_PEN)
+    right = Polyline((*across, (43, 37), (43, 13), across[0]), _TORN_PEN)
+    return (left, right, Ellipse(12, 18, 2.8, 2.8, fill=True), Polygon(((28, 34), (35, 25), (41, 34))))
+
+
 def _crescent() -> tuple:
     (ox, oy, outer), (ix, iy, inner) = (22.0, 25.0, 17.0), (31.0, 17.0, 13.0)
     distance = math.dist((ox, oy), (ix, iy))
@@ -765,6 +777,7 @@ _RAISED_TRIANGLE = Polygon(((24, 7), (43, 40), (5, 40)), fill=False, width=4.5)
 
 
 ICONS: dict[str, tuple] = {
+    "broken_image": _torn_photo(),
     "bolt": (
         Polygon(((34, 6), (28.5, 22.5), (36, 22.5), (14.5, 42), (20, 27.5), (12, 27.5))),
     ),
