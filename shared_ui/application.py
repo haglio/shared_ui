@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import gc
 import logging
-import sys
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 
@@ -16,16 +15,11 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from shared_ui.app_wide_events import FamilyApplication
 from shared_ui.gui_thread_collection import collect_cycles_on_the_gui_thread
+from shared_ui.python_handover import asking_for_python_at_once
 from shared_ui.tooltip_reach import dress_tooltips
 
 _log = logging.getLogger(__name__)
 _WINDOWS = (Qt.WindowType.Window, Qt.WindowType.Dialog)
-
-# Windows times a wait in whole milliseconds, a tick of 15.6 ms unless a program asks for finer,
-# and Python rounds a wait under one millisecond down to none. A thread wanting Python back
-# from a computing thread waits one switch interval before it asks, so under a millisecond it
-# asks at once, where Python's own 5 ms costs the window a tick for every file look or Qt call.
-_ASKS_FOR_PYTHON_AT_ONCE_S = 0.0005
 
 
 @contextmanager
@@ -37,12 +31,10 @@ def application(argv: list[str]) -> Iterator[QApplication]:
     app = FamilyApplication(argv)
     dress_tooltips(app)
     collection = collect_cycles_on_the_gui_thread(app)
-    handed_over_every = sys.getswitchinterval()
-    sys.setswitchinterval(_ASKS_FOR_PYTHON_AT_ONCE_S)
     try:
-        yield app
+        with asking_for_python_at_once():
+            yield app
     finally:
-        sys.setswitchinterval(handed_over_every)
         collection.stop()
         delete_what_python_still_owns(app)
 
