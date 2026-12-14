@@ -58,3 +58,13 @@ def test_a_second_press_while_the_check_mark_shows_keeps_it_a_second_longer_and_
     timers[0].timeout.emit()
 
     assert (len(timers), _looks(button)) == (1, before)
+
+
+def test_a_check_mark_put_back_early_leaves_no_timer_to_fire_on_the_button_later():
+    button = _an_icon_button()
+
+    show_the_check_mark(button, color=TEXT_SECONDARY)
+    back, = button.findChildren(QTimer)
+    back.timeout.emit()
+
+    assert not back.isActive()
