@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QLabel
 
 from shared_ui import icons
 from shared_ui.colors import GREEN, RED, TEXT_MUTED, TEXT_PRIMARY
+from shared_ui.geometry import LANDSCAPE, PORTRAIT
 from shared_ui.icon_geometry import (
     CANVAS,
     ICONS,
@@ -28,7 +29,6 @@ from shared_ui.icon_geometry import (
     RoundedRect,
     icon_names,
 )
-from shared_ui.orientation import LANDSCAPE, PORTRAIT
 from shared_ui.spacing import BUTTON_FILLING_ICON, BUTTON_ICON, BUTTON_SIZE_HUD
 
 _AN_ICON_THIS_VERSION_LACKS = "an_icon_from_another_version"
@@ -572,7 +572,7 @@ def test_portrait_and_landscape_are_one_frame_and_its_quarter_turn():
     assert tall == wide[::-1]
 
 
-def test_an_orientation_is_drawn_as_a_frame_rather_than_a_filled_block():
+def test_a_geometry_is_drawn_as_a_frame_rather_than_a_filled_block():
     for name in (PORTRAIT, LANDSCAPE, "portrait_and_landscape"):
         image = icons.icon_pixmap(name, 48, TEXT_PRIMARY).toImage()
         assert image.pixelColor(24, 24).alpha() == 0, name

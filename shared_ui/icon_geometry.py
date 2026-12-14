@@ -7,7 +7,7 @@ import logging
 import math
 from dataclasses import dataclass
 
-from shared_ui.orientation import LANDSCAPE, PORTRAIT
+from shared_ui.geometry import LANDSCAPE, PORTRAIT
 
 CANVAS = 48.0
 

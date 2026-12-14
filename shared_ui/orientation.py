@@ -1,9 +1,5 @@
-from __future__ import annotations
+from shared_ui.geometry import GEOMETRIES as ORIENTATIONS
+from shared_ui.geometry import LANDSCAPE, PORTRAIT
+from shared_ui.geometry import geometry_of_size as orientation_of_size
 
-PORTRAIT = "portrait"
-LANDSCAPE = "landscape"
-ORIENTATIONS = (PORTRAIT, LANDSCAPE)
-
-
-def orientation_of_size(width: int, height: int) -> str:
-    return PORTRAIT if height > width else LANDSCAPE
+__all__ = ["LANDSCAPE", "ORIENTATIONS", "PORTRAIT", "orientation_of_size"]
