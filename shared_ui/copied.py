@@ -24,6 +24,7 @@ class _CheckMark(QObject):
         self._back.start()
 
     def _put_back(self) -> None:
+        self._back.stop()
         self._button.setIcon(self._icon)
         self._button.setText(self._text)
         self.setParent(None)
