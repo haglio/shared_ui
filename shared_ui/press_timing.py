@@ -17,19 +17,11 @@ from PySide6.QtCore import (
     QTimer,
 )
 from PySide6.QtGui import QKeySequence
-from PySide6.QtWidgets import (
-    QAbstractSpinBox,
-    QApplication,
-    QComboBox,
-    QLineEdit,
-    QMenu,
-    QPlainTextEdit,
-    QTextEdit,
-    QWidget,
-)
+from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from shared_ui.app_wide_events import when_a_window_shows
 from shared_ui.late_lines import A_MINUTE_S, LATE_AFTER_S, LateMinute, clock_time
+from shared_ui.text_boxes import typing_in_a_box
 
 logger = logging.getLogger(__name__)
 
@@ -160,7 +152,6 @@ class PressRecord:
 
 _MODIFIER_KEYS = frozenset({Qt.Key.Key_Shift, Qt.Key.Key_Control, Qt.Key.Key_Alt, Qt.Key.Key_Meta,
                             Qt.Key.Key_AltGr})
-_TYPED_INTO = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
 _COMMAND_KEYS = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier
 
 
@@ -201,17 +192,12 @@ def _clicked(at: QPoint) -> str:
     return named(widget)
 
 
-def _typed_into(widget: QWidget | None) -> bool:
-    return isinstance(widget, _TYPED_INTO) or (isinstance(widget, QComboBox)
-                                                 and widget.isEditable())
-
-
 def _key_named(event) -> str | None:
     if event.key() in _MODIFIER_KEYS:
         return None
     focus = QApplication.focusWidget()
     typed = event.text()
-    if (_typed_into(focus) and typed and typed.isprintable()
+    if (typing_in_a_box() and typed and typed.isprintable()
             and not event.modifiers() & _COMMAND_KEYS):
         return None
     key = QKeySequence(event.keyCombination()).toString()
