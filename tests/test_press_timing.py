@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 import pytest
 from app_support.threading_utils import wait_until
 from PySide6.QtCore import QEvent, QEventLoop, QObject, QPoint, Qt, QTimer
@@ -109,8 +111,8 @@ def test_the_lines_of_a_minute_stop_at_a_cap_and_a_line_sums_the_minute_up(clock
     assert len(written) == LINES_A_MINUTE
     assert len(minutes) == 1
     minutes[0]()
-    assert written[-1] == (f"Late presses over 60 s: {LINES_A_MINUTE + 2}, worst 0.27 s "
-                           f"(QPushButton 7), 2 not written one by one: QPushButton 7 0.27, "
+    assert written[-1] == (f"Late presses over 60 s: {LINES_A_MINUTE + 2}, 1.88 s in all, "
+                           f"worst 0.27 s, 2 not written one by one: QPushButton 7 0.27, "
                            f"QPushButton 6 0.26")
 
     record.pressed("QPushButton again")
@@ -142,7 +144,6 @@ def test_it_says_which_press_came_last_before_a_moment_and_when(record, clock):
     assert record.last_press_before(1_765_700_001.0) == ("QPushButton in GenerateTab",
                                                          1_765_700_000.25)
     assert record.last_press_before(1_765_700_010.0) == ("the key Delete", 1_765_700_001.75)
-
 
 
 def _pump() -> None:
@@ -294,12 +295,19 @@ def test_nothing_is_timed_where_the_presses_are_not_timed(qapp):
     press_timing.waiting_for("the redraw").shown()
 
 
-@pytest.mark.parametrize(("pressed_at_ms", "now_ms", "taken_in_after"), [
-    (1_000, 1_250, 0.25),
-    (2**32 - 100, 150, 0.25),
-    (1_000, 900_000, 0.0),
-    (1_000, None, 0.0),
+@pytest.mark.skipif(sys.platform != "win32", reason="the stamp on a press is Windows' own")
+@pytest.mark.parametrize(("since_the_stamp", "said"), [
+    (0.25, "the window took it in 0.25 s after the press"),
+    (900.0, "its result was on screen 0.15 s later"),
 ])
-def test_how_long_the_window_took_to_take_a_press_in_is_read_off_windows_ticks(
-        pressed_at_ms, now_ms, taken_in_after):
-    assert press_timing.taken_in_after(pressed_at_ms, now_ms) == taken_in_after
+def test_a_press_counts_from_windows_stamp_on_it_unless_the_stamp_cannot_be_a_press(
+        timed, clock, monkeypatch, since_the_stamp, said):
+    panel, written = timed
+    monkeypatch.setattr("app_support.win32.seconds_since_tick", lambda _tick: since_the_stamp,
+                        raising=False)
+    panel.save.clicked.connect(_stalls(clock))
+
+    _click(panel.save)
+    wait_until(lambda: written, pump=_pump)
+
+    assert said in written[0]

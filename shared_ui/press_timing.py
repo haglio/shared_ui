@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import ctypes
 import logging
 import sys
 import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 
 from PySide6.QtCore import (
     QAbstractEventDispatcher,
@@ -31,18 +29,16 @@ from PySide6.QtWidgets import (
 )
 
 from shared_ui.app_wide_events import when_a_window_shows
+from shared_ui.late_lines import A_MINUTE_S, LATE_AFTER_S, LateMinute, clock_time
 
 logger = logging.getLogger(__name__)
 
-LATE_AFTER_S = 0.1
 LINES_A_MINUTE = 6
-A_MINUTE_S = 60.0
 GIVEN_UP_AFTER_S = 60.0
 LOOKS_AGAIN_EVERY_MS = 5000
 NAMED_UP_TO = 3
-TICKS_TRUSTED_UP_TO_MS = 10_000
+STAMP_TRUSTED_UP_TO_S = 10.0
 PRESSES_KEPT = 8
-_TICKS_WRAP = 2**32
 
 
 class Waiting:
@@ -75,7 +71,7 @@ class _Press:
         return [wait for wait in self.waits if wait.shown_at is None]
 
     def _heading(self) -> str:
-        return f"Late press: {self.name}, pressed at {_clock_time(self.pressed_on_the_wall)}"
+        return f"Late press: {self.name}, pressed at {clock_time(self.pressed_on_the_wall)}"
 
     def said_given_up(self) -> str:
         unshown = " and ".join(wait.what for wait in self._unshown())
@@ -105,7 +101,8 @@ class PressRecord:
         self._after_a_minute = after_a_minute
         self._open: list[_Press] = []
         self._recent: deque[tuple[str, float]] = deque(maxlen=PRESSES_KEPT)
-        self._minute: list[tuple[str, float]] = []
+        self.minute = LateMinute("Late presses", LINES_A_MINUTE)
+        self._unwritten: list[tuple[str, float]] = []
 
     def pressed(self, name: str, *, taken_in_after: float = 0.0) -> None:
         press = _Press(name, self._clock() - taken_in_after, self._wall() - taken_in_after,
@@ -145,25 +142,20 @@ class PressRecord:
         self._open = still_open
 
     def _note(self, name: str, lasted: float, said: str) -> None:
-        if not self._minute:
+        if not self.minute.any():
             self._after_a_minute(self._sum_up_the_minute)
-        self._minute.append((name, lasted))
-        if len(self._minute) <= LINES_A_MINUTE:
+        if self.minute.written_by_itself(lasted):
             self._write(said)
+        else:
+            self._unwritten.append((name, lasted))
 
     def _sum_up_the_minute(self) -> None:
-        late, self._minute = self._minute, []
-        worst = max(late, key=lambda each: each[1])
-        unwritten = sorted(late[LINES_A_MINUTE:], key=lambda each: -each[1])
-        said = (f"Late presses over {A_MINUTE_S:.0f} s: {len(late)}, worst {worst[1]:.2f} s "
-                f"({worst[0]}), {len(unwritten)} not written one by one")
+        unwritten = sorted(self._unwritten, key=lambda each: -each[1])
+        self._unwritten = []
+        said = self.minute.summed_up()
         if unwritten:
             said += ": " + ", ".join(f"{name} {lasted:.2f}" for name, lasted in unwritten)
         self._write(said)
-
-
-def _clock_time(on_the_wall: float) -> str:
-    return datetime.fromtimestamp(on_the_wall, UTC).astimezone().strftime("%H:%M:%S.%f")[:-3]
 
 
 _MODIFIER_KEYS = frozenset({Qt.Key.Key_Shift, Qt.Key.Key_Control, Qt.Key.Key_Alt, Qt.Key.Key_Meta,
@@ -172,15 +164,13 @@ _TYPED_INTO = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
 _COMMAND_KEYS = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier
 
 
-def _windows_ticks() -> int:
-    return ctypes.windll.kernel32.GetTickCount()
-
-
-def taken_in_after(timestamp_ms: int, ticks_now_ms: int | None) -> float:
-    if ticks_now_ms is None:
+def _since_windows_stamped(timestamp_ms: int) -> float:
+    if sys.platform != "win32":
         return 0.0
-    behind = (ticks_now_ms - timestamp_ms) % _TICKS_WRAP
-    return behind / 1000 if behind <= TICKS_TRUSTED_UP_TO_MS else 0.0
+    from app_support import win32  # noqa: PLC0415  (winreg, which it imports, is Windows' own)
+
+    behind = win32.seconds_since_tick(timestamp_ms)
+    return behind if behind <= STAMP_TRUSTED_UP_TO_S else 0.0
 
 
 def _one(widget: QWidget) -> str:
@@ -230,11 +220,9 @@ def _key_named(event) -> str | None:
 
 class PressTiming(QObject):
     def __init__(self, app: QCoreApplication, *, write: Callable[[str], None] = logger.info,
-                 ticks: Callable[[], int] | None = None,
                  clock: Callable[[], float] = time.monotonic) -> None:
         super().__init__(app)
         self.record = PressRecord(clock=clock, write=write, after_a_minute=self._after_a_minute)
-        self._ticks = ticks
         self._dispatcher = QAbstractEventDispatcher.instance(app.thread())
         self._listening = False
         self._looks_again = QTimer(self)
@@ -273,8 +261,7 @@ class PressTiming(QObject):
         return False
 
     def _pressed(self, name: str, event) -> None:
-        ticks_now = self._ticks() if self._ticks is not None else None
-        self.press(name, taken_in_after=taken_in_after(event.timestamp(), ticks_now))
+        self.press(name, taken_in_after=_since_windows_stamped(event.timestamp()))
 
     def _watch(self, window: QWidget) -> None:
         handle = window.windowHandle()
@@ -300,12 +287,9 @@ def time_the_presses(app: QCoreApplication | None = None, *,
                      write: Callable[[str], None] = logger.info,
                      clock: Callable[[], float] = time.monotonic) -> PressTiming:
     app = app or QCoreApplication.instance()
-    timing = PressTiming(app, write=write, clock=clock,
-                         ticks=_windows_ticks if sys.platform == "win32" else None)
+    timing = PressTiming(app, write=write, clock=clock)
     app.press_timing = timing
-    logger.info("Late presses: each whose result is on screen more than %.1f s after it is "
-                "written, %d a minute at most, and a minute that had one ends in a line summing "
-                "them up", LATE_AFTER_S, LINES_A_MINUTE)
+    logger.info(timing.record.minute.announced())
     return timing
 
 
