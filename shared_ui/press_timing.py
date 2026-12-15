@@ -160,8 +160,7 @@ def _since_windows_stamped(timestamp_ms: int) -> float:
         return 0.0
     from app_support import win32  # noqa: PLC0415  (winreg, which it imports, is Windows' own)
 
-    behind = win32.seconds_since_tick(timestamp_ms)
-    return behind if behind <= STAMP_TRUSTED_UP_TO_S else 0.0
+    return win32.seconds_since_tick(timestamp_ms)
 
 
 def _one(widget: QWidget) -> str:
@@ -206,8 +205,10 @@ def _key_named(event) -> str | None:
 
 class PressTiming(QObject):
     def __init__(self, app: QCoreApplication, *, write: Callable[[str], None] = logger.info,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic,
+                 since_stamped: Callable[[int], float] = _since_windows_stamped) -> None:
         super().__init__(app)
+        self._since_stamped = since_stamped
         self.record = PressRecord(clock=clock, write=write, after_a_minute=self._after_a_minute)
         self._dispatcher = QAbstractEventDispatcher.instance(app.thread())
         self._listening = False
@@ -247,7 +248,8 @@ class PressTiming(QObject):
         return False
 
     def _pressed(self, name: str, event) -> None:
-        self.press(name, taken_in_after=_since_windows_stamped(event.timestamp()))
+        behind = self._since_stamped(event.timestamp())
+        self.press(name, taken_in_after=behind if behind <= STAMP_TRUSTED_UP_TO_S else 0.0)
 
     def _watch(self, window: QWidget) -> None:
         handle = window.windowHandle()
@@ -271,9 +273,11 @@ class PressTiming(QObject):
 
 def time_the_presses(app: QCoreApplication | None = None, *,
                      write: Callable[[str], None] = logger.info,
-                     clock: Callable[[], float] = time.monotonic) -> PressTiming:
+                     clock: Callable[[], float] = time.monotonic,
+                     since_stamped: Callable[[int], float] = _since_windows_stamped,
+                     ) -> PressTiming:
     app = app or QCoreApplication.instance()
-    timing = PressTiming(app, write=write, clock=clock)
+    timing = PressTiming(app, write=write, clock=clock, since_stamped=since_stamped)
     app.press_timing = timing
     logger.info(timing.record.minute.announced())
     return timing
