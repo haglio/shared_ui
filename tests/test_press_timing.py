@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import sys
-
 import pytest
 from app_support.threading_utils import wait_until
 from PySide6.QtCore import QEvent, QEventLoop, QObject, QPoint, Qt, QTimer
@@ -165,10 +163,16 @@ class _Panel(QWidget):
 
 
 @pytest.fixture
-def timed(qapp, clock):
+def since_the_stamp():
+    return 0.0
+
+
+@pytest.fixture
+def timed(qapp, clock, since_the_stamp):
     written = []
     with kept_as_they_were(qapp):
-        timing = time_the_presses(qapp, write=written.append, clock=clock)
+        timing = time_the_presses(qapp, write=written.append, clock=clock,
+                                  since_stamped=lambda _stamp: since_the_stamp)
         panel = _Panel()
         panel.show()
         panel.activateWindow()
@@ -289,22 +293,35 @@ def test_a_spoken_command_is_timed_like_a_click(timed, clock):
     assert written[0].startswith("Late press: the spoken command PLAY, pressed at ")
 
 
+def test_a_press_is_timed_off_windows_own_stamp_unless_told_otherwise(qapp, clock):
+    written = []
+    with kept_as_they_were(qapp):
+        timing = time_the_presses(qapp, write=written.append, clock=clock)
+        button = QPushButton()
+        button.show()
+        button.clicked.connect(_stalls(clock))
+        _click(button)
+        wait_until(lambda: written, pump=_pump)
+        timing.stop()
+        button.close()
+        button.deleteLater()
+
+    assert written[0].startswith("Late press: QPushButton, pressed at ")
+
+
 def test_nothing_is_timed_where_the_presses_are_not_timed(qapp):
     assert press_timing.the_press_timing(qapp) is None
     press_timing.pressed("the spoken command PLAY")
     press_timing.waiting_for("the redraw").shown()
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="the stamp on a press is Windows' own")
 @pytest.mark.parametrize(("since_the_stamp", "said"), [
     (0.25, "the window took it in 0.25 s after the press"),
     (900.0, "its result was on screen 0.15 s later"),
 ])
-def test_a_press_counts_from_windows_stamp_on_it_unless_the_stamp_cannot_be_a_press(
-        timed, clock, monkeypatch, since_the_stamp, said):
+def test_a_press_counts_from_windows_stamp_on_it_unless_that_is_too_long_ago_to_be_true(
+        timed, clock, said):
     panel, written = timed
-    monkeypatch.setattr("app_support.win32.seconds_since_tick", lambda _tick: since_the_stamp,
-                        raising=False)
     panel.save.clicked.connect(_stalls(clock))
 
     _click(panel.save)
