@@ -88,6 +88,41 @@ def test_a_wait_asked_once_the_press_was_handled_holds_up_no_press(record, clock
     assert written == []
 
 
+def test_a_result_drawn_at_the_press_is_not_held_up_by_what_is_asked_for_behind_it(
+        record, clock, written):
+    record.pressed("QPushButton in GenerateTab")
+    record.waiting_for("the folder's look")
+    record.result_drawn()
+    record.waiting_for("the gallery's redraw")
+    clock.now += 0.15
+    record.settled()
+
+    assert written[0].endswith("its result was on screen 0.15 s later")
+    assert not record.anything_open()
+
+
+def test_a_result_painted_at_the_press_is_not_held_up_by_work_done_before_the_window_waits(
+        record, clock, written):
+    record.pressed("QPushButton in GalleryPane")
+    clock.now += 0.04
+    record.result_drawn(painted=True)
+    clock.now += 0.4
+    record.settled()
+
+    assert written == []
+    assert not record.anything_open()
+
+
+def test_a_result_painted_late_is_timed_to_when_it_was_painted(record, clock, written):
+    record.pressed("QPushButton in GalleryPane")
+    clock.now += 0.2
+    record.result_drawn(painted=True)
+    clock.now += 0.4
+    record.settled()
+
+    assert written[0].endswith("its result was on screen 0.20 s later")
+
+
 def test_a_press_the_window_took_in_late_counts_from_when_it_was_pressed(record, clock, written):
     record.pressed("the key Ctrl+Z in GalleryPane", taken_in_after=0.3)
     clock.now += 0.01
@@ -313,6 +348,23 @@ def test_nothing_is_timed_where_the_presses_are_not_timed(qapp):
     assert press_timing.the_press_timing(qapp) is None
     press_timing.pressed("the spoken command PLAY")
     press_timing.waiting_for("the redraw").shown()
+    press_timing.result_drawn()
+
+
+def test_a_press_says_its_result_is_drawn_through_the_apps_own_timing(timed, clock):
+    panel, written = timed
+    handled = []
+
+    def painted_then_slow():
+        press_timing.result_drawn(painted=True)
+        clock.now += 0.4
+        handled.append(True)
+    panel.save.clicked.connect(painted_then_slow)
+
+    _click(panel.save)
+    wait_until(lambda: handled and not press_timing.the_press_timing().anything_open(), pump=_pump)
+
+    assert written == []
 
 
 @pytest.mark.parametrize(("since_the_stamp", "said"), [

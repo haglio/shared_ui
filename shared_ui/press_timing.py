@@ -52,9 +52,13 @@ class _Press:
     taken_in_after: float = 0.0
     handled_at: float | None = None
     waits: list[Waiting] = field(default_factory=list)
+    drawn: bool = False
 
     def answered(self) -> bool:
         return self.handled_at is not None and not self._unshown()
+
+    def on_screen_at(self, now: float) -> float:
+        return now if self.waits else self.handled_at
 
     def given_up(self, now: float) -> bool:
         return self.handled_at is not None and now - self.pressed_at >= GIVEN_UP_AFTER_S
@@ -107,12 +111,23 @@ class PressRecord:
                    key=lambda press: press[1], default=None)
 
     def waiting_for(self, what: str) -> Waiting:
-        handling = next((press for press in reversed(self._open) if press.handled_at is None),
-                        None)
+        handling = self._being_handled()
         wait = Waiting(what, self._clock)
-        if handling is not None:
+        if handling is not None and not handling.drawn:
             handling.waits.append(wait)
         return wait
+
+    def result_drawn(self, *, painted: bool = False) -> None:
+        handling = self._being_handled()
+        if handling is None:
+            return
+        handling.drawn = True
+        handling.waits.clear()
+        if painted:
+            handling.handled_at = self._clock()
+
+    def _being_handled(self) -> _Press | None:
+        return next((press for press in reversed(self._open) if press.handled_at is None), None)
 
     def anything_open(self) -> bool:
         return bool(self._open)
@@ -123,10 +138,11 @@ class PressRecord:
         for press in self._open:
             if press.handled_at is None:
                 press.handled_at = now
-            lasted = now - press.pressed_at
+            on_screen_at = press.on_screen_at(now)
+            lasted = on_screen_at - press.pressed_at
             if press.answered():
                 if lasted > LATE_AFTER_S:
-                    self._note(press.name, lasted, press.said(now))
+                    self._note(press.name, lasted, press.said(on_screen_at))
             elif press.given_up(now):
                 self._note(press.name, lasted, press.said_given_up())
             else:
@@ -227,6 +243,9 @@ class PressTiming(QObject):
     def waiting_for(self, what: str) -> Waiting:
         return self.record.waiting_for(what)
 
+    def result_drawn(self, *, painted: bool = False) -> None:
+        self.record.result_drawn(painted=painted)
+
     def anything_open(self) -> bool:
         return self.record.anything_open()
 
@@ -296,3 +315,9 @@ def pressed(name: str) -> None:
 def waiting_for(what: str) -> Waiting:
     timing = the_press_timing()
     return timing.waiting_for(what) if timing is not None else Waiting(what, time.monotonic)
+
+
+def result_drawn(*, painted: bool = False) -> None:
+    timing = the_press_timing()
+    if timing is not None:
+        timing.result_drawn(painted=painted)
