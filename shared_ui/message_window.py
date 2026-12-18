@@ -36,10 +36,10 @@ class MessageWindow(MessageLabel):
         self._follow = QTimer(self, objectName="follow")
         self._follow.setInterval(FOLLOW_EVERY_MS)
         self._follow.timeout.connect(self._sit_on_the_funestra)
-        self._once_read = QTimer(self, objectName="once read")
-        self._once_read.setSingleShot(True)
-        self._once_read.timeout.connect(self._give_way)
-        self._staying: _Staying | None = None
+        self._reading_time = QTimer(self, objectName="once read")
+        self._reading_time.setSingleShot(True)
+        self._reading_time.timeout.connect(self._give_way)
+        self._kept_up: _Staying | None = None
 
     def stay_above(self, funestras_window: int | None) -> None:
         self._funestras_window = funestras_window or None
@@ -53,20 +53,20 @@ class MessageWindow(MessageLabel):
 
     def flash_over(self, funestra: QRect, text: str, *, kind: str = INFO, mark: str = "") -> None:
         self.say_over(funestra, text, kind=kind, mark=mark)
-        self._once_read.start(time_to_read_ms(text))
+        self._reading_time.start(time_to_read_ms(text))
 
     def stay_over(self, funestra: QRect, text: str, *, kind: str = INFO, mark: str = "") -> None:
         if not text:
-            self._staying = None
-            if not self._once_read.isActive():
+            self._kept_up = None
+            if not self._reading_time.isActive():
                 self.hide()
             return
-        self._once_read.stop()
-        self._staying = _Staying(funestra, text, kind, mark, self._funestras_window)
+        self._reading_time.stop()
+        self._kept_up = _Staying(funestra, text, kind, mark, self._funestras_window)
         self.say_over(funestra, text, kind=kind, mark=mark)
 
     def _give_way(self) -> None:
-        staying = self._staying
+        staying = self._kept_up
         if staying is None:
             self.hide()
             return
@@ -74,8 +74,8 @@ class MessageWindow(MessageLabel):
         self.say_over(staying.funestra, staying.text, kind=staying.kind, mark=staying.mark)
 
     def reposition_over(self, funestra: QRect) -> None:
-        if self._staying is not None:
-            self._staying = replace(self._staying, funestra=funestra)
+        if self._kept_up is not None:
+            self._kept_up = replace(self._kept_up, funestra=funestra)
         self._place_over(funestra)
 
     def _place_over(self, funestra: QRect) -> None:
@@ -85,7 +85,7 @@ class MessageWindow(MessageLabel):
 
     def shutdown(self) -> None:
         self._follow.stop()
-        self._once_read.stop()
+        self._reading_time.stop()
         self.hide()
         self.deleteLater()
 
