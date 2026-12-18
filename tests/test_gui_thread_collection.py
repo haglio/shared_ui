@@ -14,6 +14,7 @@ from shared_ui.gui_thread_collection import (
     collect_cycles_on_the_gui_thread,
     the_application,
 )
+from tests.test_application import python_owned_as_a_process_said
 
 
 @contextmanager
@@ -121,6 +122,19 @@ def test_the_application_a_process_makes_collects_its_cycles_on_its_gui_thread(m
         assert app.findChild(GuiThreadCollection) is not None
     finally:
         app.findChild(GuiThreadCollection).stop()
+
+
+def test_what_python_still_owns_is_deleted_before_the_application_it_made_goes_at_exit():
+    assert python_owned_as_a_process_said("""
+        import atexit, sys
+        from PySide6.QtWidgets import QApplication, QWidget
+        from shared_ui.gui_thread_collection import the_application
+
+        atexit.register(say_how_many_python_owns)
+        app = the_application(QApplication, sys.argv[:1])
+        kept = QWidget()
+        kept.show()
+    """) == 0
 
 
 def _found(app):
