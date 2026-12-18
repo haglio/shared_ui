@@ -285,7 +285,7 @@ _THE_ICONS = (
     "chevron_right", "chevron_up", "chevrons_left", "chevrons_right", "circle", "circle_slash",
     "clip_to_scene", "clips", "clock", "compilation",
     "control_off", "copy", "cross", "crown", "database", "delta", "disc", "enhance_filter", "enlarge", "error",
-    "expand_horizontal", "export", "external_link", "favorite_filter", "filter", "flask", "flat_2d", "flick",
+    "expand_horizontal", "export", "external_link", "favorite_filter", "film", "filter", "flask", "flat_2d", "flick",
     "flip_ends",
     "folder", "full", "funscript_jump", "grid", "headset", "human",
     "info", "jigsaw", "landscape", "latest", "lock", "log", "loop", "mic", "minus", "monitor",
@@ -347,6 +347,19 @@ def test_the_reticle_is_a_ring_with_a_tick_crossing_it_on_each_side():
     (out, _zero, near, _), *_rest = reaches
     assert -middle < out < -ring.rx < near < 0
     assert reaches == sorted([(out, 0, near, 0), (-near, 0, -out, 0), (0, out, 0, near), (0, -near, 0, -out)])
+
+
+def test_the_film_is_a_landscape_frame_whose_top_and_bottom_run_past_its_sides_round_a_right_arrow():
+    top, bottom, left, right, stem, head = ICONS["film"]
+
+    assert (top.y2, bottom.y2, left.x2, right.x2) == (top.y1, bottom.y1, left.x1, right.x1)
+    assert (left.y1, left.y2, right.y1, right.y2) == (top.y1, bottom.y1, top.y1, bottom.y1)
+    assert right.x1 - left.x1 > bottom.y1 - top.y1
+    assert (top.x1, top.x2) == (bottom.x1, bottom.x2)
+    assert top.x1 < left.x1 < right.x1 < top.x2
+    assert left.x1 < stem.x1 < stem.x2 < right.x1
+    assert stem.y1 == stem.y2 == (top.y1 + bottom.y1) / 2
+    assert max(x for x, _y in head.points) == stem.x2
 
 
 def test_the_icons_this_family_draws_are_the_ones_the_apps_ask_for():

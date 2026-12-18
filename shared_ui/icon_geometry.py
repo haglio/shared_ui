@@ -116,6 +116,28 @@ def _reticle() -> tuple:
             across, mirrored, *_turned_a_quarter((across, mirrored)))
 
 
+_FILM_TOP, _FILM_BOTTOM = 13.0, 35.0
+_FILM_FRAME_LEFT, _FILM_FRAME_RIGHT = 11.0, 37.0
+_FILM_EDGE_REACH = 6.0
+_FILM_PEN = 3.6
+_FILM_ARROW_TAIL, _FILM_ARROW_TIP, _FILM_ARROW_HEAD = 17.0, 31.0, 5.0
+
+
+def _film() -> tuple:
+    middle = (_FILM_TOP + _FILM_BOTTOM) / 2
+    edge_from, edge_to = _FILM_FRAME_LEFT - _FILM_EDGE_REACH, _FILM_FRAME_RIGHT + _FILM_EDGE_REACH
+    head_back = _FILM_ARROW_TIP - _FILM_ARROW_HEAD
+    return (
+        Line(edge_from, _FILM_TOP, edge_to, _FILM_TOP, _FILM_PEN),
+        Line(edge_from, _FILM_BOTTOM, edge_to, _FILM_BOTTOM, _FILM_PEN),
+        Line(_FILM_FRAME_LEFT, _FILM_TOP, _FILM_FRAME_LEFT, _FILM_BOTTOM, _FILM_PEN),
+        Line(_FILM_FRAME_RIGHT, _FILM_TOP, _FILM_FRAME_RIGHT, _FILM_BOTTOM, _FILM_PEN),
+        Line(_FILM_ARROW_TAIL, middle, _FILM_ARROW_TIP, middle, _FILM_PEN),
+        Polyline(((head_back, middle - _FILM_ARROW_HEAD), (_FILM_ARROW_TIP, middle),
+                  (head_back, middle + _FILM_ARROW_HEAD)), _FILM_PEN),
+    )
+
+
 _HISTORY_RING = (11, 13, 26, 26)
 
 
@@ -853,6 +875,7 @@ ICONS: dict[str, tuple] = {
     "folder": (
         Polyline(((8, 39), (8, 12), (20, 12), (24, 18), (40, 18), (40, 39), (8, 39))),
     ),
+    "film": _film(),
     "full": _clip_on_the_timeline(_TIMELINE.x2),
     "grid": (_kind_frame(), *_kind_cells([[0, 1, 2, 3]] * 4, 4, 3.2, 1.4)),
     "headset": _headset(),
