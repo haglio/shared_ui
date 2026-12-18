@@ -249,6 +249,10 @@ class PressTiming(QObject):
     def anything_open(self) -> bool:
         return self.record.anything_open()
 
+    def a_background_turn_begins(self) -> None:
+        if self._listening:
+            self._settled()
+
     def stop(self) -> None:
         self._stop_watching()
         self._stop_listening()
@@ -321,3 +325,9 @@ def result_drawn(*, painted: bool = False) -> None:
     timing = the_press_timing()
     if timing is not None:
         timing.result_drawn(painted=painted)
+
+
+def a_background_turn_begins() -> None:
+    timing = the_press_timing()
+    if timing is not None:
+        timing.a_background_turn_begins()

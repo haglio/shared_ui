@@ -380,3 +380,23 @@ def test_a_press_counts_from_windows_stamp_on_it_unless_that_is_too_long_ago_to_
     wait_until(lambda: written, pump=_pump)
 
     assert said in written[0]
+
+
+def test_work_left_to_background_turns_is_not_counted_in_the_press_that_started_it(timed, clock):
+    panel, written = timed
+    turns = []
+
+    def a_turn() -> None:
+        press_timing.a_background_turn_begins()
+        clock.now += 0.15
+        turns.append(True)
+        if len(turns) < 4:
+            QTimer.singleShot(0, a_turn)
+
+    panel.save.clicked.connect(lambda: QTimer.singleShot(0, a_turn))
+
+    _click(panel.save)
+    wait_until(lambda: len(turns) == 4 and not press_timing.the_press_timing().anything_open(),
+               pump=_pump)
+
+    assert written == []
