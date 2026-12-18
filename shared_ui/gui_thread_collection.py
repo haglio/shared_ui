@@ -6,6 +6,7 @@ collection, with its increment of the old objects, is run from a timer on the GU
 
 from __future__ import annotations
 
+import atexit
 import gc
 
 from PySide6.QtCore import QCoreApplication, QObject, QThread, QTimer
@@ -43,8 +44,19 @@ def collect_cycles_on_the_gui_thread(app: QObject) -> GuiThreadCollection:
     return GuiThreadCollection(app)
 
 
+def _delete_what_python_still_owns_before_the_application_goes() -> None:
+    from shared_ui.application import delete_what_python_still_owns  # noqa: PLC0415 -- widgets
+
+    app = QCoreApplication.instance()
+    if app is not None:
+        delete_what_python_still_owns(app)
+
+
 def the_application[App: QCoreApplication](kind: type[App], argv: list[str]) -> App:
-    app = kind.instance() or _the_familys(kind)(argv)
+    app = kind.instance()
+    if app is None:
+        app = _the_familys(kind)(argv)
+        atexit.register(_delete_what_python_still_owns_before_the_application_goes)
     on_its_gui_thread = QThread.currentThread() == app.thread()
     if on_its_gui_thread and app.findChild(GuiThreadCollection) is None:
         collect_cycles_on_the_gui_thread(app)

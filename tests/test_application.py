@@ -28,37 +28,45 @@ from tests.test_python_handover import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_a_close_leaves_the_bindings_own_cleanup_nothing_to_delete():
-    child = textwrap.dedent("""
-        import gc, json, sys
-        import shiboken6
-        from PySide6.QtCore import QCoreApplication, QObject
-        from PySide6.QtWidgets import QWidget
-        from shared_ui.application import application
+_COUNTING_WHAT_PYTHON_OWNS = """
+    import gc, json
+    import shiboken6
+    from PySide6.QtCore import QCoreApplication, QObject
 
-        kept = []
+    def say_how_many_python_owns():
+        count = 0
+        for found in gc.get_objects():
+            try:
+                if isinstance(found, QObject) and not isinstance(found, QCoreApplication):
+                    count += shiboken6.isValid(found) and shiboken6.ownedByPython(found)
+            except ReferenceError:
+                pass
+        print(json.dumps([count]), flush=True)
+"""
 
-        def owned():
-            count = 0
-            for found in gc.get_objects():
-                try:
-                    if isinstance(found, QObject) and not isinstance(found, QCoreApplication):
-                        count += shiboken6.isValid(found) and shiboken6.ownedByPython(found)
-                except ReferenceError:
-                    pass
-            return count
 
-        with application(sys.argv[:1]):
-            kept.append(QWidget())
-        print(json.dumps([owned()]), flush=True)
-    """)
+def python_owned_as_a_process_said(steps: str) -> int:
+    child = textwrap.dedent(_COUNTING_WHAT_PYTHON_OWNS) + textwrap.dedent(steps)
     ran = subprocess.run([sys.executable, "-c", child], cwd=REPO_ROOT, timeout=120,
                          env=os.environ | {"QT_QPA_PLATFORM": "offscreen"},
                          capture_output=True, encoding="utf-8", errors="replace",
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False)
 
     assert ran.returncode == 0, ran.stdout + ran.stderr
-    assert json.loads(ran.stdout.splitlines()[-1]) == [0]
+    return json.loads(ran.stdout.splitlines()[-1])[0]
+
+
+def test_a_close_leaves_the_bindings_own_cleanup_nothing_to_delete():
+    assert python_owned_as_a_process_said("""
+        import sys
+        from PySide6.QtWidgets import QWidget
+        from shared_ui.application import application
+
+        kept = []
+        with application(sys.argv[:1]):
+            kept.append(QWidget())
+        say_how_many_python_owns()
+    """) == 0
 
 
 def test_an_application_made_elsewhere_is_handed_through_and_left_alone(qapp):
